@@ -166,7 +166,7 @@ def header(lang, path_other, current="", home=False):
     return f"""<body{' class="home"' if home else ''}>
 <a class="skip" href="#main">{t['skip']}</a>
 <header class="site-header">
-  <a class="wordmark" href="{u('home', lang)}" aria-label="The Art Spa Tulum — home">
+  <a class="wordmark" href="{u('home', lang)}" aria-label="The Art Spa Tulum — {'home' if lang == 'en' else 'inicio'}">
     <span class="wm-name">The Art Spa</span><span class="wm-place">Tulum</span>
   </a>
   <div class="head-actions">
@@ -461,7 +461,7 @@ def build_svc(s, lang):
     body = f"""<article class="svc">
 <section class="page-head"><nav class="crumbs"><a href="{u('home', lang)}">{'Home' if en else 'Inicio'}</a> / <a href="{u('treatments', lang)}">{t['treatments']}</a> / <a href="{u('cat', lang, c)}">{c['en'] if en else c['es']}</a></nav></section>
 <div class="svc-grid section">
-  <figure class="svc-photo"><img src="{img(s)}" alt="{e(nm)} at The Art Spa Tulum" width="1200" height="900" fetchpriority="high"></figure>
+  <figure class="svc-photo"><img src="{img(s)}" alt="{e(nm)} {'at' if en else 'en'} The Art Spa Tulum" width="1200" height="900" fetchpriority="high"></figure>
   <div class="svc-body">
     <p class="label">{c['en'] if en else c['es']}</p>
     <h1>{e(nm)} <span class="in">{'in Tulum' if en else 'en Tulum'}</span></h1>
