@@ -87,7 +87,7 @@ def business_ld(lang, full=False):
                         if lang == "en" else
                         "Spa inspirado en una galería en La Veleta, Tulum, con masajes, rituales en pareja, faciales, sauna privada e hidroalberca. Fotografía, pintura y murales de artistas en todo el espacio."),
         "image": D + "/assets/img/og.jpg", "logo": D + "/assets/img/logo.png",
-        "telephone": SITE["phone"], "email": SITE["email"], "priceRange": "$450 – $5,800 MXN",
+        "telephone": SITE["phone"], "email": SITE["email"], "priceRange": "$550 – $5,800 MXN",
         "currenciesAccepted": "MXN", "address": address_ld(),
         "geo": {"@type": "GeoCoordinates", "latitude": float(SITE["lat"]), "longitude": float(SITE["lng"])},
         "hasMap": f"https://www.google.com/maps/place/?q=place_id:{GPLACE}",
