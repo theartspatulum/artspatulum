@@ -106,7 +106,7 @@ SERVICES = [
     dict(id=33, cat="massages", also=["specials"], name="Coffee & Cacao Hydration Ritual", name_es="Ritual de Hidratación Café y Cacao",
          slug="coffee-cacao-hydration-ritual", slug_es="ritual-hidratacion-cafe-cacao", price=1870, dur=90,
          note="per person", note_es="por persona",
-         img="67a52d61eb27cb702841f3169824f6af.PNG",
+         img="ced01425660717d7aa08cdcebad23567.JPG",
          sum="A nourishing body ritual: start in the hot sauna to open the pores, then a coffee and sugar scrub and a full-body massage with warm organic cacao butter. Skin feels smooth, soft and deeply hydrated, and the body completely relaxed.",
          sum_es="Un ritual corporal nutritivo: empiezas en la sauna caliente para abrir los poros, luego una exfoliación de café y azúcar y un masaje de cuerpo completo con manteca de cacao orgánica tibia. La piel queda suave, tersa y profundamente hidratada, y el cuerpo totalmente relajado.",
          inc=["Hot sauna first, 15 min (opens the pores)", "Coffee & sugar body scrub, 15 min", "Warm shower, 10 min", "Warm organic cacao butter massage, 50 min"],
