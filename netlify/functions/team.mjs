@@ -17,11 +17,11 @@ export const TEAM = ["Azar", "Liliana", "Leidi", "Rebeca", "Rosi"];
 const L3 = (a, b, c) => ({ 60: a, 75: b, 90: c });
 const SERVICES = [
   { id: 1, name: "Relax Massage", name_es: "Masaje Relajante", fl: L3(500, 600, 700), rebeca: L3(200, 250, 300) },
-  { id: 2, name: "Deep Tissue", name_es: "Tejido Profundo", fl: L3(500, 600, 700), rebeca: L3(250, 300, 350) },
+  { id: 2, name: "Deep Tissue", name_es: "Deep Tissue", fl: L3(500, 600, 700), rebeca: L3(250, 300, 350) },
   { id: 3, name: "Cacao Butter", name_es: "Manteca de Cacao", fl: L3(500, 600, 700), rebeca: L3(200, 250, 300) },
   { id: 4, name: "Facial 30 min", name_es: "Facial 30 min", fl: { 30: 250 }, rebeca: { 30: 100 } },
   { id: 5, name: "Facial 60 min", name_es: "Facial 60 min", fl: { 60: 500 }, rebeca: { 60: 200 } },
-  { id: 6, name: "Mayan Clay", name_es: "Barro Maya", fl: L3(500, 600, 700), rebeca: L3(250, 300, 350) },
+  { id: 6, name: "Mayan Clay", name_es: "Mayan Clay", fl: L3(500, 600, 700), rebeca: L3(250, 300, 350) },
   { id: 7, name: "Hot Stone", name_es: "Piedras Calientes", fl: L3(500, 600, 700), rebeca: L3(250, 300, 350) },
   { id: 8, name: "Lymphatic Massage", name_es: "Drenaje Linfático", fl: L3(500, 600, 700), rebeca: L3(300, 350, 400) },
   { id: 9, name: "Muscle Recovery", name_es: "Recuperación Muscular", fl: L3(500, 600, 700), rebeca: L3(250, 300, 350) },
