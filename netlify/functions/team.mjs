@@ -25,10 +25,10 @@ const SERVICES = [
   { id: 8, name: "Lymphatic Massage", fl: L3(500, 600, 700), rebeca: L3(300, 350, 400) },
   { id: 9, name: "Muscle Recovery", fl: L3(500, 600, 700), rebeca: L3(250, 300, 350) },
   { id: 10, name: "Ritual", fl: { 90: 700 }, rebeca: { 90: 350 } },
-  // Rebeca only
-  { id: 11, name: "Warm Candle Massage", rebeca: L3(200, 250, 300) },
-  { id: 12, name: "Ayurvedic Honey & Oil", rebeca: L3(200, 250, 300) },
-  { id: 13, name: "Coffee & Cacao Ritual", rebeca: { 90: 300 } },
+  { id: 11, name: "Warm Candle Massage", fl: L3(500, 600, 700), rebeca: L3(200, 250, 300) },
+  { id: 12, name: "Ayurvedic Honey & Oil", fl: L3(500, 600, 700), rebeca: L3(200, 250, 300) },
+  { id: 13, name: "Coffee & Cacao Ritual", fl: { 90: 600 }, rebeca: { 90: 300 } },
+  { id: 14, name: "Ear Candling 30 min", fl: { 30: 200 }, rebeca: { 30: 100 } },
 ];
 const isRebecaName = (n) => /^rebec+a$/i.test(n);
 const ratesFor = (svc, who) => (isRebecaName(who) ? svc.rebeca : svc.fl) || null;
