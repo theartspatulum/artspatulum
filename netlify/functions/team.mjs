@@ -28,7 +28,7 @@ const SERVICES = [
   { id: 10, name: "Ritual", name_es: "Ritual", fl: { 90: 700 }, rebeca: { 90: 350 } },
   { id: 11, name: "Warm Candle Massage", name_es: "Masaje con Vela Tibia", fl: L3(500, 600, 700), rebeca: L3(200, 250, 300) },
   { id: 12, name: "Ayurvedic Honey & Oil", name_es: "Ayurvédico de Miel y Aceite", fl: L3(500, 600, 700), rebeca: L3(200, 250, 300) },
-  { id: 13, name: "Coffee & Cacao Ritual", name_es: "Ritual de Café y Cacao", fl: { 90: 600 }, rebeca: { 90: 300 } },
+  { id: 13, name: "Coffee & Cacao Ritual", name_es: "Ritual de Café y Cacao", fl: { 75: 600 }, rebeca: { 75: 300 } },
   { id: 14, name: "Ear Candling 30 min", name_es: "Velas de Oído 30 min", fl: { 30: 200 }, rebeca: { 30: 100 } },
 ];
 const isRebecaName = (n) => /^rebec+a$/i.test(n);
