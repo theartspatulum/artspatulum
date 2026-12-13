@@ -772,7 +772,7 @@ body{background:#f4f1ec} .tm{max-width:760px;margin:0 auto;padding:22px 18px 80p
 .tm .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:end} .tm .grid>div{min-width:0}
 .tm .commbox{height:48px;display:flex;align-items:center;padding:0 12px;border-radius:8px;background:#f4f1ec;font-size:17px;font-weight:700}
 .tm .del{position:absolute;top:6px;right:8px;border:0;background:none;font-size:1.4rem;color:#a33;cursor:pointer;width:36px;height:36px}
-.tm .btn2{width:100%;padding:13px;border-radius:10px;border:1px dashed #8a8178;background:transparent;font-size:16px;cursor:pointer;margin-top:4px;color:#141312}
+.tm .btn2{width:100%;padding:14px;border-radius:10px;border:1px solid #b5ba86;background:#e4e7cf;font-size:16px;font-weight:600;cursor:pointer;margin-top:4px;color:#4b5025}
 .tm .tot{background:#141312;color:#f4f1ec;border-radius:12px;padding:16px 18px;margin:18px 0}
 .tm .tot div{display:flex;justify-content:space-between;padding:3px 0;font-size:1.05rem} .tm .tot .big{font-size:1.35rem;font-weight:700;border-top:1px solid #3a3633;margin-top:6px;padding-top:9px}
 .tm .send{width:100%;padding:15px;border:0;border-radius:10px;background:#8c6a43;color:#fff;font-size:17px;font-weight:600;cursor:pointer}
