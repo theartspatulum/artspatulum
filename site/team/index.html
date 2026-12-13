@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><title>Equipo · The Art Spa Tulum</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+<style>
+body{background:#f4f1ec} .tm{max-width:760px;margin:0 auto;padding:28px 18px 80px;font-size:16px}
+.tm h1{font-size:1.7rem;margin:.2em 0} .tm .en{color:#8a8178;font-size:.85em}
+.tm label{display:block;font-weight:600;margin:14px 0 4px} .tm select,.tm input{width:100%;padding:11px;border:1px solid #cfc7bc;border-radius:8px;font-size:16px;background:#fff}
+.tm .row{background:#fff;border:1px solid #e2dbd1;border-radius:12px;padding:12px 14px;margin:12px 0;position:relative}
+.tm .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px} .tm .grid label{margin-top:8px}
+.tm .comm{font-size:1.05rem;margin-top:10px} .tm .del{position:absolute;top:8px;right:10px;border:0;background:none;font-size:1.3rem;color:#a33;cursor:pointer}
+.tm .btn2{width:100%;padding:13px;border-radius:10px;border:1px dashed #8a8178;background:transparent;font-size:16px;cursor:pointer;margin-top:4px}
+.tm .tot{background:#141312;color:#f4f1ec;border-radius:12px;padding:16px;margin:18px 0;font-size:1.05rem;line-height:1.7}
+.tm .tot b{font-size:1.35rem} .tm .send{width:100%;padding:15px;border:0;border-radius:10px;background:#8c6a43;color:#fff;font-size:17px;font-weight:600;cursor:pointer}
+.tm .msg{margin-top:14px;padding:12px;border-radius:8px} .tm .err{background:#fbe3e3;color:#7a1f1f} .tm .ok{background:#e4f3e4;color:#1f5a1f}
+</style></head><body><main class="tm">
+<p class="label">The Art Spa Tulum · Equipo</p>
+<h1>Registro de servicios <span class="en">/ Service log</span></h1>
+<p>Agrega cada servicio que realizaste. La comisión se calcula sola. <span class="en">Add each service you did; the commission fills in automatically.</span></p>
+<label>Tu nombre <span class="en">/ Your name</span></label><select id="who"><option value="">—</option></select>
+<label>Tu PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="••••">
+<div id="rows"></div>
+<button class="btn2" id="add" type="button">+ Agregar servicio <span class="en">/ Add service</span></button>
+<div class="tot">Comisiones <span class="en">/ Commissions</span>: <span id="tc">$0</span><br>Propinas <span class="en">/ Tips</span>: <span id="tt">$0</span><br>Total: <b id="tg">$0</b></div>
+<button class="send" id="send" type="button">Enviar <span style="opacity:.75">/ Submit</span></button>
+<div id="msg"></div>
+</main>
+<script>
+const $=s=>document.querySelector(s), fmt=n=>'$'+Number(n||0).toLocaleString('en-US');
+const today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Cancun'});
+let CAT={services:[]};
+function opts(s){return s?s.options.map(o=>`<option value="${o.minutes}">${o.minutes} min</option>`).join(''):''}
+function addRow(){
+  const r=document.createElement('div'); r.className='row';
+  r.innerHTML=`<button class="del" type="button" title="Quitar">×</button>
+  <label>Tratamiento <span class="en">/ Treatment</span></label><select class="svc"><option value="">—</option>${CAT.services.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select>
+  <div class="grid"><div><label>Fecha <span class="en">/ Date</span></label><input class="date" type="date" max="${today}" value="${today}"></div>
+  <div><label>Duración <span class="en">/ Length</span></label><select class="min"></select></div></div>
+  <div class="grid"><div class="comm">Comisión: <b class="c">$0</b></div>
+  <div><label>Propina <span class="en">/ Tip</span> (MXN)</label><input class="tip" type="number" min="0" step="10" inputmode="numeric" placeholder="0"></div></div>`;
+  const svc=r.querySelector('.svc'), min=r.querySelector('.min');
+  svc.onchange=()=>{const s=CAT.services.find(x=>x.id==svc.value); min.innerHTML=opts(s); calc()};
+  min.onchange=calc; r.querySelector('.tip').oninput=calc; r.querySelector('.del').onclick=()=>{r.remove();calc()};
+  $('#rows').appendChild(r); calc();
+}
+function rows(){return [...document.querySelectorAll('.row')].map(r=>{
+  const s=CAT.services.find(x=>x.id==r.querySelector('.svc').value); const m=Number(r.querySelector('.min').value);
+  const o=s&&s.options.find(x=>x.minutes===m); return {el:r,service_id:s&&s.id,minutes:m,date:r.querySelector('.date').value,tip:Number(r.querySelector('.tip').value)||0,commission:o?o.commission:0}})}
+function calc(){let c=0,t=0;for(const x of rows()){x.el.querySelector('.c').textContent=fmt(x.commission);c+=x.commission;t+=x.tip}
+  $('#tc').textContent=fmt(c);$('#tt').textContent=fmt(t);$('#tg').textContent=fmt(c+t)}
+function say(t,ok){$('#msg').innerHTML=`<div class="msg ${ok?'ok':'err'}">${t}</div>`}
+$('#add').onclick=addRow;
+$('#send').onclick=async()=>{
+  const items=rows().filter(x=>x.service_id).map(({service_id,minutes,date,tip})=>({service_id,minutes,date,tip}));
+  if(!$('#who').value) return say('Elige tu nombre / Pick your name');
+  if(!items.length) return say('Agrega al menos un servicio / Add at least one service');
+  $('#send').disabled=true; say('Enviando… / Sending…',true);
+  try{const r=await fetch('/.netlify/functions/team',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:$('#who').value,pin:$('#pin').value,items})});
+    const j=await r.json(); if(!r.ok) throw new Error(j.error||'Error');
+    say(`✅ ¡Enviado! / Sent! ${j.items.length} servicio(s). Total: <b>${fmt(j.total)}</b> (comisiones ${fmt(j.commissions)} + propinas ${fmt(j.tips)})`,true);
+    $('#rows').innerHTML='';addRow();
+  }catch(e){say(e.message)} finally{$('#send').disabled=false}
+};
+fetch('/.netlify/functions/team').then(r=>r.json()).then(j=>{CAT=j;
+  $('#who').innerHTML='<option value="">—</option>'+j.freelancers.map(f=>`<option>${f}</option>`).join('');addRow()})
+  .catch(()=>say('No se pudo cargar la lista. Recarga la página. / Could not load, please reload.'));
+</script></body></html>

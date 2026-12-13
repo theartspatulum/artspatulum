@@ -13,7 +13,8 @@ async function runExpense(req, payload) {
   const base = process.env.URL || new URL(req.url).origin;
   await fetch(base + "/.netlify/functions/expense-background", { method: "POST", body: JSON.stringify({ ...payload, key: webhookSecret() }) });
 }
-import { pstore, computeDay, dayText, dayKeyboard, tulumDate, owed, isRebeca, money, REBECA_WEEKLY_BASE } from "../lib/payroll.mjs";
+import { pstore, computeDay, dayText, dayKeyboard, tulumDate, owed, isRebeca, money, REBECA_WEEKLY_BASE, FREELANCERS } from "../lib/payroll.mjs";
+import { pinHash } from "./team.mjs";
 
 // Hand work to the background concierge (it may take up to ~30 seconds).
 async function runConcierge(req, payload) {
@@ -47,6 +48,16 @@ export default async (req) => {
       if (action === "mgok") { await send(chat, "⏳ Updating SimplyBook…"); await runBook(req, { step: "manage-confirm", id: key, chat }); return new Response("ok"); }
       if (action === "mgno") { await cstoreDel("mgreq-" + key); await send(chat, "👍 Kept as is, nothing changed."); return new Response("ok"); }
       if (action === "bkno") { await cstoreDel("bkreq-" + key); await send(chat, "👍 Cancelled, nothing was booked."); return new Response("ok"); }
+      if (["tmok", "tmpd", "tmpe"].includes(action)) {
+        const ps = pstore(); const sub = await ps.get("sub-" + key, { type: "json" });
+        if (!sub) { await send(chat, "That submission isn't saved anymore."); return new Response("ok"); }
+        sub.status = { tmok: "approved", tmpd: "paid", tmpe: "pending" }[action]; sub[sub.status + "_at"] = new Date().toISOString();
+        await ps.setJSON("sub-" + key, sub);
+        const label = { approved: "✅ Approved", paid: "💸 Paid", pending: "⏳ Back to pending" }[sub.status];
+        await send(chat, `${label}: ${esc(sub.name)} · ${money(sub.total)} (#${key})`,
+          { reply_markup: { inline_keyboard: [sub.status === "paid" ? [{ text: "↩️ Undo: back to pending", callback_data: `tmpe:${key}` }] : [{ text: "💸 Mark paid", callback_data: `tmpd:${key}` }, { text: "⏳ Pending", callback_data: `tmpe:${key}` }]] } });
+        return new Response("ok");
+      }
       if (["pyok", "pyed", "flpaid"].includes(action)) {
         const ps = pstore();
         if (action === "flpaid") { await ps.set("fl-paid-through", key); await send(chat, `✅ Freelancers marked as paid through ${key}.`); return new Response("ok"); }
@@ -149,6 +160,37 @@ export default async (req) => {
       if (!rest) { await send(chat, "Tell me the booking in your own words:\n<b>/book Maria Lopez, maria@gmail.com, +1 305 433 3445, Reset Aroma 60, tomorrow 3pm</b>\nReturning guest? Just the name or WhatsApp number is enough:\n<b>/book +52 984 123 4567, Reset Aroma 60, viernes 11am, con Rebeca</b>\nNew guests need first + last name, email and WhatsApp number with country code. I\'ll check SimplyBook and ask you to confirm before booking."); return new Response("ok"); }
       await send(chat, "🔎 Checking SimplyBook…");
       await runBook(req, { step: "prepare", text: rest, chat });
+      return new Response("ok");
+    }
+    if (text.startsWith("/payouts")) {
+      const ps = pstore(); const all = [];
+      const { blobs } = await ps.list({ prefix: "sub-" });
+      for (const b of blobs) { const x = await ps.get(b.key, { type: "json" }); if (x) all.push(x); }
+      const showPaid = /paid|all/i.test(text);
+      const list = all.filter((x) => showPaid || x.status !== "paid").sort((a, b) => a.at.localeCompare(b.at)).slice(-25);
+      if (!list.length) { await send(chat, showPaid ? "No submissions yet." : "🎉 Nothing pending: every submission is paid.\nSee all: <b>/payouts all</b>"); return new Response("ok"); }
+      const icon = { submitted: "⏳ Pending", pending: "⏳ Pending", approved: "✅ Approved", paid: "💸 Paid" };
+      const due = list.filter((x) => x.status !== "paid").reduce((t, x) => t + x.total, 0);
+      await send(chat, `🧾 <b>Freelancer payouts</b>${showPaid ? " (all)" : " (unpaid)"}\nStill to pay: <b>${money(due)}</b>`);
+      for (const x of list) {
+        await send(chat, `${icon[x.status] || x.status} · <b>${esc(x.name)}</b> · ${money(x.total)}\n${x.items.length} service(s), ${x.items[0].date}${x.items.length > 1 ? " → " + x.items[x.items.length - 1].date : ""} · submitted ${x.at.slice(0, 10)}`,
+          { reply_markup: { inline_keyboard: [x.status === "paid" ? [{ text: "↩️ Back to pending", callback_data: `tmpe:${x.id}` }] : [{ text: "💸 Mark paid", callback_data: `tmpd:${x.id}` }, { text: x.status === "approved" ? "⏳ Pending" : "✅ Approve", callback_data: `${x.status === "approved" ? "tmpe" : "tmok"}:${x.id}` }]] } });
+      }
+      return new Response("ok");
+    }
+    if (text.startsWith("/pins")) {
+      const ps = pstore(); const have = [];
+      for (const f of FREELANCERS) have.push(`${(await ps.get("pin-" + f)) ? "✅" : "❌"} ${f}`);
+      await send(chat, "Freelancer PINs:\n" + have.join("\n") + "\n\nSet one: <b>/pin Rosi 4821</b>\nPage: theartspatulum.mx/team/");
+      return new Response("ok");
+    }
+    if (text.startsWith("/pin")) {
+      const [, who, pin] = text.split(/\s+/);
+      const name = FREELANCERS.find((f) => f.toLowerCase() === String(who || "").toLowerCase());
+      if (!name || !/^\d{4,6}$/.test(pin || "")) { await send(chat, `Use: <b>/pin Name 4821</b> (4–6 digits)\nNames: ${FREELANCERS.join(", ")}`); return new Response("ok"); }
+      await pstore().set("pin-" + name, pinHash(name, pin));
+      await tg("deleteMessage", { chat_id: chat, message_id: update.message.message_id });
+      await send(chat, `🔐 PIN saved for <b>${name}</b> (I deleted your message so the PIN isn't left in the chat). Send it to ${name} privately, with the link: theartspatulum.mx/team/`);
       return new Response("ok");
     }
     if (text.startsWith("/tip")) {
