@@ -49,11 +49,12 @@ const isReb=()=>/^rebec+a$/i.test($('#who').value);
 const rates=s=>s?(isReb()?s.rebeca:s.fl):null;
 const avail=()=>CAT.services.filter(s=>rates(s));
 function opts(s){const r=rates(s);return r?Object.keys(r).map(m=>`<option value="${m}">${m} min</option>`).join(''):''}
-function svcOpts(){return '<option value="">—</option>'+avail().map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}
+function svcOpts(){return '<option value="">—</option>'+avail().map(s=>`<option value="${s.id}">${L==='es'&&s.name_es?s.name_es:s.name}</option>`).join('')}
 function paint(){document.documentElement.lang=L;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
   document.querySelectorAll('.lang button').forEach(b=>b.classList.toggle('on',b.dataset.l===L));
   const v=$('#who').value;$('#who').innerHTML='<option value="">—</option>'+CAT.therapists.map(f=>`<option>${f}</option>`).join('')+`<option value="__other">${t('other')}</option>`;$('#who').value=v;
-  $('#emailOpt').hidden=isOther()}
+  $('#emailOpt').hidden=isOther();
+  for(const r of document.querySelectorAll('.row')){const sel=r.querySelector('.svc'),v=sel.value;sel.innerHTML=svcOpts();sel.value=v;r.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t))}}
 function addRow(){
   const r=document.createElement('div'); r.className='row';
   r.innerHTML=`<button class="del" type="button" aria-label="x">×</button>
