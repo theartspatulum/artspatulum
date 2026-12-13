@@ -56,6 +56,7 @@ ul.plain{list-style:none;padding:0;margin:0}
 .lang-mobile{display:inline-flex;align-items:center;gap:6px;font:500 13px var(--sans);letter-spacing:.14em;padding:9px 4px;color:#a19d96}
 .lang-mobile .on{color:var(--gold)}
 .lang-mobile .sep{opacity:.5}
+.lang-mobile a,.langs a{color:inherit;text-decoration:none}.langs{display:inline-flex;gap:6px;align-items:center;letter-spacing:.12em}.langs .sep{opacity:.45}.langs a.on{color:var(--gold);font-weight:600}
 .nav-toggle{display:none;font:500 13px var(--sans);letter-spacing:.14em;text-transform:uppercase;background:none;border:1px solid currentColor;border-radius:2px;padding:9px 16px;cursor:pointer;color:inherit}
 
 /* Hero: whole photo, buttons on the floor area */

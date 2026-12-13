@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Static site generator for The Art Spa Tulum. Run: python3 build/build.py"""
+import i18n
 import json, os, shutil, html, datetime
 from data import SITE, CATEGORIES, SERVICES, FAQ
 import simplybook_sync
@@ -875,13 +876,13 @@ def build_sitemap():
             ("/faq/", "/es/preguntas-frecuentes/", "0.7"), ("/contact/", "/es/contacto/", "0.6")]
     urls = []
     for en_p, es_p, pr in core + PAGES:
-        alt = f'<xhtml:link rel="alternate" hreflang="en" href="{D}{en_p}"/><xhtml:link rel="alternate" hreflang="es" href="{D}{es_p}"/><xhtml:link rel="alternate" hreflang="x-default" href="{D}{en_p}"/>'
+        ru_p, alt = i18n.sitemap_alts(en_p, es_p)
         imgx = ""
         svc = next((x for x in SERVICES if u("svc", "en", x) == en_p), None)
         if svc: imgx = f"<image:image><image:loc>{e(img(svc))}</image:loc><image:title>{e(svc['name'])} — The Art Spa Tulum</image:title></image:image>"
         elif en_p == "/": imgx = f"<image:image><image:loc>{D}/assets/img/hero.jpg</image:loc><image:title>The Art Spa Tulum</image:title></image:image>"
         elif en_p == "/the-space/": imgx = "".join(f"<image:image><image:loc>{D}/assets/img/{f}</image:loc></image:image>" for f in ("room-tea.jpg", "room-hydropool.jpg", "room-massage.jpg"))
-        for p in (en_p, es_p):
+        for p in (en_p, es_p, ru_p):
             urls.append(f"<url><loc>{D}{p}</loc><lastmod>{TODAY}</lastmod><priority>{pr}</priority>{alt}{imgx}</url>")
     write("/sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n' + "\n".join(urls) + "\n</urlset>\n")
     return len(urls)
@@ -916,7 +917,7 @@ Sitemap: {D}/sitemap.xml
 
 def build_llms():
     lines = [f"# {SITE['name']}", "",
-             "> Gallery-inspired day spa in La Veleta, Tulum, Quintana Roo, Mexico. Massages, couples rituals, Mayan treatments, facials, private sauna and cold hydropool, surrounded by original photography, paintings and wall art by artists. Prices in MXN. Bilingual (English/Spanish).", "",
+             "> Gallery-inspired day spa in La Veleta, Tulum, Quintana Roo, Mexico. Massages, couples rituals, Mayan treatments, facials, private sauna and cold hydropool, surrounded by original photography, paintings and wall art by artists. Prices in MXN. Website in English, Spanish and Russian; staff speak English and Spanish.", "",
              "## Key facts",
              f"- Address: {SITE['street']}, {SITE['postal']} {SITE['city']}, {SITE['region']}, Mexico",
              f"- Coordinates: {SITE['lat']}, {SITE['lng']}",
@@ -930,7 +931,7 @@ def build_llms():
              "- Neighborhood: La Veleta, a few minutes from downtown Tulum and the Hotel Zone road", "",
              "## Pages",
              f"- [Spa menu & prices]({D}/treatments/)", f"- [Sports & therapeutic massage: lymphatic drainage, muscle recovery, lower back & neck pain]({D}/therapeutic-massage/)", f"- [Lymphatic drainage massage in Tulum: what it is, who it's for, price, FAQ]({D}/lymphatic-drainage-massage-tulum/)", f"- [Book online]({D}/book/)", f"- [The space]({D}/the-space/)",
-             f"- [FAQ]({D}/faq/)", f"- [Contact]({D}/contact/)", f"- [Español]({D}/es/)", ""]
+             f"- [FAQ]({D}/faq/)", f"- [Contact]({D}/contact/)", f"- [Español]({D}/es/)", f"- [Русский (Russian)]({D}/ru/): массаж в Тулуме, лимфодренаж, спа для пар, сауна", ""]
     for c in CAT.values():
         lines.append(f"## {c['en']}")
         for s in svc_in(c["key"]):
@@ -945,6 +946,9 @@ if __name__ == "__main__":
         build_home(lang); build_treatments(lang); build_thera(lang); build_lymph(lang); build_space(lang); build_book(lang); build_faq(lang); build_contact(lang)
         for c in CAT.values(): build_cat(c, lang)
         for s in SERVICES: build_svc(s, lang)
-    build_404(); build_team(); n = build_sitemap(); build_robots(); build_llms()
+    build_404(); build_team()
+    ru_n, ru_missing = i18n.build('ru'); i18n.finalize_all()
+    print(f'russian pages: {ru_n}, untranslated strings: {ru_missing}')
+    n = build_sitemap(); build_robots(); build_llms()
     write("/sync-status.txt", f"{datetime.datetime.utcnow().isoformat(timespec='minutes')} UTC\n{SYNC_REPORT}\n")
     print("built; sitemap urls:", n)
