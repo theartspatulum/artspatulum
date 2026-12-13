@@ -755,81 +755,108 @@ def build_contact(lang):
 
 # ---------------------------------------------------------------- TEAM (hidden freelancer submissions page)
 TEAM_HTML = r"""<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex, nofollow"><title>Equipo · The Art Spa Tulum</title>
+<html lang="es" translate="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><meta name="google" content="notranslate"><title>Equipo · The Art Spa Tulum</title>
 <link rel="stylesheet" href="/assets/css/style.css">
 <style>
-body{background:#f4f1ec} .tm{max-width:760px;margin:0 auto;padding:28px 18px 80px;font-size:16px}
-.tm h1{font-size:1.7rem;margin:.2em 0} .tm .en{color:#8a8178;font-size:.85em}
-.tm label{display:block;font-weight:600;margin:14px 0 4px} .tm select,.tm input{width:100%;padding:11px;border:1px solid #cfc7bc;border-radius:8px;font-size:16px;background:#fff}
-.tm .row{background:#fff;border:1px solid #e2dbd1;border-radius:12px;padding:12px 14px;margin:12px 0;position:relative}
-.tm .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px} .tm .grid label{margin-top:8px}
-.tm .comm{font-size:1.05rem;margin-top:10px} .tm .del{position:absolute;top:8px;right:10px;border:0;background:none;font-size:1.3rem;color:#a33;cursor:pointer}
-.tm .btn2{width:100%;padding:13px;border-radius:10px;border:1px dashed #8a8178;background:transparent;font-size:16px;cursor:pointer;margin-top:4px}
-.tm .tot{background:#141312;color:#f4f1ec;border-radius:12px;padding:16px;margin:18px 0;font-size:1.05rem;line-height:1.7}
-.tm .tot b{font-size:1.35rem} .tm .send{width:100%;padding:15px;border:0;border-radius:10px;background:#8c6a43;color:#fff;font-size:17px;font-weight:600;cursor:pointer}
+body{background:#f4f1ec} .tm{max-width:760px;margin:0 auto;padding:22px 18px 80px;font-size:16px}
+.tm *{box-sizing:border-box} .tm h1{font-size:1.7rem;margin:.2em 0 .4em}
+.tm .top{display:flex;justify-content:space-between;align-items:center}
+.tm .lang button{border:1px solid #cfc7bc;background:#fff;padding:6px 12px;border-radius:20px;font-size:14px;cursor:pointer}
+.tm .lang button.on{background:#141312;color:#fff;border-color:#141312}
+.tm label{display:block;font-weight:600;margin:14px 0 6px;font-size:15px}
+.tm select,.tm input{display:block;width:100%;min-width:0;height:48px;padding:0 12px;border:1px solid #cfc7bc;border-radius:8px;font-size:16px;background:#fff;color:#141312;-webkit-appearance:none;appearance:none;margin:0}
+.tm select{background-image:linear-gradient(45deg,transparent 50%,#8a8178 50%),linear-gradient(135deg,#8a8178 50%,transparent 50%);background-position:calc(100% - 18px) 21px,calc(100% - 13px) 21px;background-size:5px 5px;background-repeat:no-repeat;padding-right:32px}
+.tm input[type=date]{text-align:left;line-height:48px;font-family:inherit} .tm input[type=date]::-webkit-date-and-time-value{text-align:left}
+.tm .row{background:#fff;border:1px solid #e2dbd1;border-radius:12px;padding:12px 14px 16px;margin:14px 0;position:relative}
+.tm .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:end} .tm .grid>div{min-width:0}
+.tm .commbox{height:48px;display:flex;align-items:center;padding:0 12px;border-radius:8px;background:#f4f1ec;font-size:17px;font-weight:700}
+.tm .del{position:absolute;top:6px;right:8px;border:0;background:none;font-size:1.4rem;color:#a33;cursor:pointer;width:36px;height:36px}
+.tm .btn2{width:100%;padding:13px;border-radius:10px;border:1px dashed #8a8178;background:transparent;font-size:16px;cursor:pointer;margin-top:4px;color:#141312}
+.tm .tot{background:#141312;color:#f4f1ec;border-radius:12px;padding:16px 18px;margin:18px 0}
+.tm .tot div{display:flex;justify-content:space-between;padding:3px 0;font-size:1.05rem} .tm .tot .big{font-size:1.35rem;font-weight:700;border-top:1px solid #3a3633;margin-top:6px;padding-top:9px}
+.tm .send{width:100%;padding:15px;border:0;border-radius:10px;background:#8c6a43;color:#fff;font-size:17px;font-weight:600;cursor:pointer}
 .tm .msg{margin-top:14px;padding:12px;border-radius:8px} .tm .err{background:#fbe3e3;color:#7a1f1f} .tm .ok{background:#e4f3e4;color:#1f5a1f}
+.tm .hint{font-size:13px;color:#8a8178;margin-top:4px} .tm [hidden]{display:none!important}
 </style></head><body><main class="tm">
-<p class="label">The Art Spa Tulum · Equipo</p>
-<h1>Registro de servicios <span class="en">/ Service log</span></h1>
-<p>Agrega cada servicio que realizaste. La comisión se calcula sola. <span class="en">Add each service you did; the commission fills in automatically.</span></p>
-<label>Nombre de terapeuta <span class="en">/ Therapist name</span></label><select id="who"><option value="">—</option></select>
-<label>Tu PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="••••">
+<div class="top"><p class="label" style="margin:0">The Art Spa Tulum</p><div class="lang"><button type="button" data-l="es" class="on">ES</button> <button type="button" data-l="en">EN</button></div></div>
+<h1 data-t="title"></h1>
+<p data-t="intro"></p>
+<label data-t="who"></label><select id="who"></select>
+<div id="otherBox" hidden><label data-t="first"></label><input id="first" autocomplete="given-name"></div>
+<div id="pinBox"><label data-t="pin"></label><input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="••••"></div>
+<label><span data-t="email"></span> <span id="emailOpt" data-t="optional" style="font-weight:400;color:#8a8178"></span></label>
+<input id="email" type="email" autocomplete="email" placeholder="nombre@gmail.com"><div class="hint" data-t="emailHint"></div>
 <div id="rows"></div>
-<button class="btn2" id="add" type="button">+ Agregar servicio <span class="en">/ Add service</span></button>
-<div class="tot">Comisiones <span class="en">/ Commissions</span>: <span id="tc">$0</span><br>Propinas <span class="en">/ Tips</span>: <span id="tt">$0</span><br>Total: <b id="tg">$0</b></div>
-<button class="send" id="send" type="button">Enviar <span style="opacity:.75">/ Submit</span></button>
+<button class="btn2" id="add" type="button" data-t="add"></button>
+<div class="tot"><div><span data-t="comms"></span><span id="tc">$0</span></div><div><span data-t="tips"></span><span id="tt">$0</span></div><div class="big"><span>Total</span><span id="tg">$0</span></div></div>
+<button class="send" id="send" type="button" data-t="send"></button>
 <div id="msg"></div>
 </main>
 <script>
+const T={es:{title:'Registro de servicios',intro:'Agrega cada servicio que realizaste. La comisión se calcula sola.',who:'Nombre de terapeuta',first:'Tu nombre (solo nombre)',pin:'Tu PIN',email:'Tu correo',optional:'(opcional)',emailHint:'Te enviamos una copia del reporte.',add:'+ Agregar servicio',comms:'Comisiones',tips:'Propinas',send:'Enviar',treat:'Tratamiento',date:'Fecha',len:'Duración',comm:'Comisión',tip:'Propina (MXN)',other:'Otra persona',pickName:'Elige el nombre de terapeuta',needFirst:'Escribe tu nombre',needEmail:'Escribe tu correo',needSvc:'Agrega al menos un servicio',sending:'Enviando…',sent:'¡Enviado!',services:'servicio(s)',load:'No se pudo cargar. Recarga la página.'},
+en:{title:'Service log',intro:'Add each service you did. The commission fills in automatically.',who:'Therapist name',first:'Your first name',pin:'Your PIN',email:'Your email',optional:'(optional)',emailHint:'We\'ll email you a copy of the report.',add:'+ Add service',comms:'Commissions',tips:'Tips',send:'Submit',treat:'Treatment',date:'Date',len:'Length',comm:'Commission',tip:'Tip (MXN)',other:'Other',pickName:'Pick the therapist name',needFirst:'Enter your first name',needEmail:'Enter your email',needSvc:'Add at least one service',sending:'Sending…',sent:'Sent!',services:'service(s)',load:'Could not load. Please reload.'}};
+let L=localStorage.getItem('tmLang')||'es'; const t=k=>T[L][k];
 const $=s=>document.querySelector(s), fmt=n=>'$'+Number(n||0).toLocaleString('en-US');
 const today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Cancun'});
-let CAT={services:[]};
+let CAT={services:[],therapists:[]};
+const isOther=()=>$('#who').value==='__other';
 const isReb=()=>/^rebec+a$/i.test($('#who').value);
 const rates=s=>s?(isReb()?s.rebeca:s.fl):null;
 const avail=()=>CAT.services.filter(s=>rates(s));
 function opts(s){const r=rates(s);return r?Object.keys(r).map(m=>`<option value="${m}">${m} min</option>`).join(''):''}
 function svcOpts(){return '<option value="">—</option>'+avail().map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}
+function paint(){document.documentElement.lang=L;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
+  document.querySelectorAll('.lang button').forEach(b=>b.classList.toggle('on',b.dataset.l===L));
+  const v=$('#who').value;$('#who').innerHTML='<option value="">—</option>'+CAT.therapists.map(f=>`<option>${f}</option>`).join('')+`<option value="__other">${t('other')}</option>`;$('#who').value=v;
+  $('#emailOpt').hidden=isOther()}
 function addRow(){
   const r=document.createElement('div'); r.className='row';
-  r.innerHTML=`<button class="del" type="button" title="Quitar">×</button>
-  <label>Tratamiento <span class="en">/ Treatment</span></label><select class="svc">${svcOpts()}</select>
-  <div class="grid"><div><label>Fecha <span class="en">/ Date</span></label><input class="date" type="date" max="${today}" value="${today}"></div>
-  <div><label>Duración <span class="en">/ Length</span></label><select class="min"></select></div></div>
-  <div class="grid"><div class="comm">Comisión: <b class="c">$0</b></div>
-  <div><label>Propina <span class="en">/ Tip</span> (MXN)</label><input class="tip" type="number" min="0" step="10" inputmode="numeric" placeholder="0"></div></div>`;
+  r.innerHTML=`<button class="del" type="button" aria-label="x">×</button>
+  <label data-t="treat">${t('treat')}</label><select class="svc">${svcOpts()}</select>
+  <div class="grid"><div><label data-t="date">${t('date')}</label><input class="date" type="date" max="${today}" value="${today}"></div>
+  <div><label data-t="len">${t('len')}</label><select class="min"></select></div></div>
+  <div class="grid"><div><label data-t="comm">${t('comm')}</label><div class="commbox c">$0</div></div>
+  <div><label data-t="tip">${t('tip')}</label><input class="tip" type="number" min="0" step="10" inputmode="numeric" placeholder="0"></div></div>`;
   const svc=r.querySelector('.svc'), min=r.querySelector('.min');
-  svc.onchange=()=>{const s=CAT.services.find(x=>x.id==svc.value); min.innerHTML=opts(s); calc()};
+  svc.onchange=()=>{min.innerHTML=opts(CAT.services.find(x=>x.id==svc.value)); calc()};
   min.onchange=calc; r.querySelector('.tip').oninput=calc; r.querySelector('.del').onclick=()=>{r.remove();calc()};
   $('#rows').appendChild(r); calc();
 }
 function rows(){return [...document.querySelectorAll('.row')].map(r=>{
-  const s=CAT.services.find(x=>x.id==r.querySelector('.svc').value); const m=Number(r.querySelector('.min').value);
-  const rr=rates(s); return {el:r,service_id:s&&rr&&s.id,minutes:m,date:r.querySelector('.date').value,tip:Number(r.querySelector('.tip').value)||0,commission:rr&&rr[m]!=null?rr[m]:0}})}
-function calc(){let c=0,t=0;for(const x of rows()){x.el.querySelector('.c').textContent=fmt(x.commission);c+=x.commission;t+=x.tip}
-  $('#tc').textContent=fmt(c);$('#tt').textContent=fmt(t);$('#tg').textContent=fmt(c+t)}
-function say(t,ok){$('#msg').innerHTML=`<div class="msg ${ok?'ok':'err'}">${t}</div>`}
+  const s=CAT.services.find(x=>x.id==r.querySelector('.svc').value); const m=Number(r.querySelector('.min').value); const rr=rates(s);
+  return {el:r,service_id:s&&rr&&s.id,minutes:m,date:r.querySelector('.date').value,tip:Number(r.querySelector('.tip').value)||0,commission:rr&&rr[m]!=null?rr[m]:0}})}
+function calc(){let c=0,tp=0;for(const x of rows()){x.el.querySelector('.c').textContent=fmt(x.commission);c+=x.commission;tp+=x.tip}
+  $('#tc').textContent=fmt(c);$('#tt').textContent=fmt(tp);$('#tg').textContent=fmt(c+tp)}
+function say(m,ok){$('#msg').innerHTML=`<div class="msg ${ok?'ok':'err'}">${m}</div>`}
+document.querySelectorAll('.lang button').forEach(b=>b.onclick=()=>{L=b.dataset.l;localStorage.setItem('tmLang',L);paint()});
 $('#add').onclick=addRow;
-$('#who').onchange=()=>{for(const r of document.querySelectorAll('.row')){const sel=r.querySelector('.svc'),v=sel.value;sel.innerHTML=svcOpts();sel.value=v;if(!sel.value){r.querySelector('.min').innerHTML=''}else{const mv=r.querySelector('.min').value;r.querySelector('.min').innerHTML=opts(CAT.services.find(x=>x.id==sel.value));r.querySelector('.min').value=mv}}calc()};
+$('#who').onchange=()=>{const o=isOther();$('#otherBox').hidden=!o;$('#pinBox').hidden=o;$('#emailOpt').hidden=o;
+  for(const r of document.querySelectorAll('.row')){const sel=r.querySelector('.svc'),v=sel.value,mv=r.querySelector('.min').value;sel.innerHTML=svcOpts();sel.value=v;
+    r.querySelector('.min').innerHTML=sel.value?opts(CAT.services.find(x=>x.id==sel.value)):'';r.querySelector('.min').value=mv}calc()};
+$('#email').value=localStorage.getItem('tmEmail')||'';
 $('#send').onclick=async()=>{
   const items=rows().filter(x=>x.service_id).map(({service_id,minutes,date,tip})=>({service_id,minutes,date,tip}));
-  if(!$('#who').value) return say('Elige el nombre de terapeuta / Pick the therapist name');
-  if(!items.length) return say('Agrega al menos un servicio / Add at least one service');
-  $('#send').disabled=true; say('Enviando… / Sending…',true);
-  try{const r=await fetch('/.netlify/functions/team',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:$('#who').value,pin:$('#pin').value,items})});
+  if(!$('#who').value) return say(t('pickName'));
+  if(isOther()&&!$('#first').value.trim()) return say(t('needFirst'));
+  if(isOther()&&!/\S+@\S+\.\S+/.test($('#email').value)) return say(t('needEmail'));
+  if(!items.length) return say(t('needSvc'));
+  $('#send').disabled=true; say(t('sending'),true);
+  try{const r=await fetch('/.netlify/functions/team',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({name:isOther()?'Other':$('#who').value,first:$('#first').value.trim(),email:$('#email').value.trim(),pin:$('#pin').value,lang:L,items})});
     const j=await r.json(); if(!r.ok) throw new Error(j.error||'Error');
-    say(`✅ ¡Enviado! / Sent! ${j.items.length} servicio(s). Total: <b>${fmt(j.total)}</b> (comisiones ${fmt(j.commissions)} + propinas ${fmt(j.tips)})`,true);
+    if($('#email').value) localStorage.setItem('tmEmail',$('#email').value.trim());
+    say(`✅ ${t('sent')} ${j.items.length} ${t('services')} · Total: <b>${fmt(j.total)}</b> (${t('comms')} ${fmt(j.commissions)} + ${t('tips')} ${fmt(j.tips)})`,true);
     $('#rows').innerHTML='';addRow();
   }catch(e){say(e.message)} finally{$('#send').disabled=false}
 };
-fetch('/.netlify/functions/team').then(r=>r.json()).then(j=>{CAT=j;
-  $('#who').innerHTML='<option value="">—</option>'+j.therapists.map(f=>`<option>${f}</option>`).join('');addRow()})
-  .catch(()=>say('No se pudo cargar la lista. Recarga la página. / Could not load, please reload.'));
+fetch('/.netlify/functions/team').then(r=>r.json()).then(j=>{CAT=j;paint();addRow()}).catch(()=>{paint();say(t('load'))});
+paint();
 </script></body></html>"""
 
 TEAM_THANKS = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>Gracias</title></head><body>
 <form name="freelancer-submission" method="POST" data-netlify="true" netlify-honeypot="bot-field" hidden>
-<input name="bot-field"><input name="name"><input name="total"><input name="id"><textarea name="services"></textarea></form>
+<input name="bot-field"><input name="name"><input name="email"><input name="total"><input name="id"><textarea name="services"></textarea></form>
 <p>Gracias / Thank you.</p></body></html>"""
 
 def build_team():

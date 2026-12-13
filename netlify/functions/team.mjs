@@ -6,13 +6,14 @@ import { createHash } from "node:crypto";
 import { send, esc, webhookSecret } from "../lib/telegram.mjs";
 import { getChat } from "../lib/reputation.mjs";
 import { pstore, money } from "../lib/payroll.mjs";
+import nodemailer from "nodemailer";
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 export const pinHash = (name, pin) => createHash("sha256").update(`${webhookSecret()}|${name.toLowerCase()}|${pin}`).digest("hex");
 
 // Therapists on the page and the services they can log, with commissions.
 // "fl" = freelancers, "rebeca" = Rebeca (salary $2,000 + these commissions). Keys = minutes.
-export const TEAM = ["Azar", "Laidi", "Liliana", "Rebeca", "Rosi"];
+export const TEAM = ["Azar", "Liliana", "Leidi", "Rebeca", "Rosi"];
 const L3 = (a, b, c) => ({ 60: a, 75: b, 90: c });
 const SERVICES = [
   { id: 1, name: "Relax Massage", fl: L3(500, 600, 700), rebeca: L3(200, 250, 300) },
@@ -35,9 +36,20 @@ const ratesFor = (svc, who) => (isRebecaName(who) ? svc.rebeca : svc.fl) || null
 
 async function services() { return SERVICES; }
 
+// Email through the spa's Gmail (needs GMAIL_USER + GMAIL_APP_PASSWORD in Netlify). Returns true if sent.
+async function gmail(to, subject, text) {
+  const user = process.env.GMAIL_USER, pass = process.env.GMAIL_APP_PASSWORD;
+  if (!user || !pass || !to) return false;
+  try {
+    const tr = nodemailer.createTransport({ service: "gmail", auth: { user, pass } });
+    await tr.sendMail({ from: `"The Art Spa Tulum" <${user}>`, to, subject, text });
+    return true;
+  } catch (e) { console.log("mail error", e.message); return false; }
+}
+
 async function emailCopy(base, sub, text) {
   // Netlify Forms emails the owner (set up once in Netlify: Forms -> Form notifications -> Email)
-  const body = new URLSearchParams({ "form-name": "freelancer-submission", name: sub.name, total: String(sub.total), id: sub.id, services: text });
+  const body = new URLSearchParams({ "form-name": "freelancer-submission", name: sub.name, email: sub.email || "", total: String(sub.total), id: sub.id, services: text });
   try { await fetch(base + "/team/thanks/", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body }); } catch {}
 }
 
@@ -47,26 +59,41 @@ export default async (req) => {
   if (req.method !== "POST") return json({ error: "method" }, 405);
 
   const d = await req.json().catch(() => ({}));
-  const name = TEAM.find((f) => f.toLowerCase() === String(d.name || "").toLowerCase());
-  if (!name) return json({ error: "Elige el nombre de terapeuta / Pick the therapist name" }, 400);
-
-  // PIN check with lockout after 5 wrong tries (15 min)
-  const lockKey = "pinfail-" + name;
-  const fails = (await ps.get(lockKey, { type: "json" })) || { n: 0, at: 0 };
-  if (fails.n >= 5 && Date.now() - fails.at < 15 * 60 * 1000) return json({ error: "Demasiados intentos. Espera 15 minutos. / Too many tries, wait 15 minutes." }, 429);
-  const saved = await ps.get("pin-" + name);
-  if (!saved || saved !== pinHash(name, String(d.pin || "").trim())) {
-    await ps.setJSON(lockKey, { n: (Date.now() - fails.at < 15 * 60 * 1000 ? fails.n : 0) + 1, at: Date.now() });
-    return json({ error: saved ? "PIN incorrecto / Wrong PIN" : "Aún no tienes PIN. Pídelo a Leon. / No PIN yet, ask Leon." }, 401);
+  const other = String(d.name || "") === "Other";
+  const email = String(d.email || "").trim().slice(0, 120);
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  let name;
+  if (other) {
+    const first = String(d.first || "").trim().replace(/[^\p{L}\p{M}' -]/gu, "").slice(0, 30);
+    if (!first) return json({ error: "Escribe tu nombre / Enter your first name" }, 400);
+    if (!validEmail) return json({ error: "Escribe un correo válido / Enter a valid email" }, 400);
+    const hour = "othercount-" + new Date().toISOString().slice(0, 13);
+    const n = Number((await ps.get(hour)) || 0);
+    if (n >= 10) return json({ error: "Intenta más tarde / Please try later" }, 429);
+    await ps.set(hour, String(n + 1));
+    name = first;
+  } else {
+    name = TEAM.find((f) => f.toLowerCase() === String(d.name || "").toLowerCase());
+    if (!name) return json({ error: "Elige el nombre de terapeuta / Pick the therapist name" }, 400);
+    // PIN check with lockout after 5 wrong tries (15 min)
+    const lockKey = "pinfail-" + name;
+    const fails = (await ps.get(lockKey, { type: "json" })) || { n: 0, at: 0 };
+    if (fails.n >= 5 && Date.now() - fails.at < 15 * 60 * 1000) return json({ error: "Demasiados intentos. Espera 15 minutos. / Too many tries, wait 15 minutes." }, 429);
+    const saved = await ps.get("pin-" + name);
+    if (!saved || saved !== pinHash(name, String(d.pin || "").trim())) {
+      await ps.setJSON(lockKey, { n: (Date.now() - fails.at < 15 * 60 * 1000 ? fails.n : 0) + 1, at: Date.now() });
+      return json({ error: saved ? "PIN incorrecto / Wrong PIN" : "Aún no tienes PIN. Pídelo a Leon. / No PIN yet, ask Leon." }, 401);
+    }
+    await ps.delete(lockKey);
   }
-  await ps.delete(lockKey);
+  const rateName = other ? "Freelancer" : name;
 
   // Recompute every line on the server (never trust amounts from the browser)
   const svc = new Map(SERVICES.map((x) => [x.id, x]));
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Cancun" });
   const items = [];
   for (const it of (Array.isArray(d.items) ? d.items : []).slice(0, 60)) {
-    const s = svc.get(Number(it.service_id)); const rates = s && ratesFor(s, name);
+    const s = svc.get(Number(it.service_id)); const rates = s && ratesFor(s, rateName);
     const minutes = Number(it.minutes); const date = String(it.date || "");
     if (!rates || rates[minutes] == null || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today) continue;
     const tip = Math.max(0, Math.min(100000, Math.round(Number(it.tip) || 0)));
@@ -78,15 +105,20 @@ export default async (req) => {
   const commissions = items.reduce((t, i) => t + i.commission, 0);
   const tips = items.reduce((t, i) => t + i.tip, 0);
   const id = Date.now().toString(36);
-  const sub = { id, name, items, commissions, tips, total: commissions + tips, at: new Date().toISOString(), status: "pending" };
+  const sub = { id, name, other, email: validEmail ? email : "", items, commissions, tips, total: commissions + tips, at: new Date().toISOString(), status: "pending" };
   await ps.setJSON("sub-" + id, sub);
 
   const lines = items.map((i, n) => `${n + 1}. ${i.date} · ${i.service} · ${i.minutes} min · ${money(i.commission)}${i.tip ? ` + tip ${money(i.tip)}` : ""}`);
   const owner = await getChat();
   if (owner) await send(owner,
-    `⏳ <b>Pending</b> · 🧾 <b>${esc(name)}</b> submitted ${items.length} service${items.length > 1 ? "s" : ""}\n\n${esc(lines.join("\n"))}\n\nCommissions: <b>${money(commissions)}</b>\nTips: <b>${money(tips)}</b>\n<b>Total to pay: ${money(sub.total)}</b>`,
+    `⏳ <b>Pending</b> · 🧾 <b>${esc(name)}</b>${other ? " (Other, no PIN)" : ""}${sub.email ? " · " + esc(sub.email) : ""} submitted ${items.length} service${items.length > 1 ? "s" : ""}\n\n${esc(lines.join("\n"))}\n\nCommissions: <b>${money(commissions)}</b>\nTips: <b>${money(tips)}</b>\n<b>Total to pay: ${money(sub.total)}</b>`,
     { reply_markup: { inline_keyboard: [[{ text: "✅ Approve", callback_data: `tmok:${id}` }, { text: "💸 Mark paid", callback_data: `tmpd:${id}` }]] } });
-  await emailCopy(process.env.URL || new URL(req.url).origin, sub, lines.join("\n") + `\n\nCommissions: ${money(commissions)}\nTips: ${money(tips)}\nTotal: ${money(sub.total)}`);
+  const totals = `\n\nCommissions / Comisiones: ${money(commissions)}\nTips / Propinas: ${money(tips)}\nTotal: ${money(sub.total)}`;
+  const ownerMail = process.env.GMAIL_USER;
+  const sentOwner = await gmail(ownerMail, `Service log: ${name} · ${money(sub.total)}`, `${name}${other ? " (Other)" : ""}${sub.email ? " <" + sub.email + ">" : ""} submitted:\n\n${lines.join("\n")}${totals}\n\nRef #${id}`);
+  if (!sentOwner) await emailCopy(process.env.URL || new URL(req.url).origin, sub, lines.join("\n") + totals);
+  if (sub.email) await gmail(sub.email, d.lang === "en" ? `Your service report · ${money(sub.total)}` : `Tu reporte de servicios · ${money(sub.total)}`,
+    (d.lang === "en" ? `Hi ${name},\n\nThis is the report you submitted to The Art Spa Tulum:\n\n` : `Hola ${name},\n\nEste es el reporte que enviaste a The Art Spa Tulum:\n\n`) + lines.join("\n") + totals + `\n\nRef #${id}`);
 
   return json({ ok: true, id, items, commissions, tips, total: sub.total });
 };
