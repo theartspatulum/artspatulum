@@ -38,7 +38,7 @@ async function services() { return SERVICES; }
 
 // Email through the spa's Gmail (needs GMAIL_USER + GMAIL_APP_PASSWORD in Netlify). Returns true if sent.
 async function gmail(to, subject, text) {
-  const user = process.env.GMAIL_USER, pass = process.env.GMAIL_APP_PASSWORD;
+  const user = (process.env.GMAIL_USER || "").trim(), pass = (process.env.GMAIL_APP_PASSWORD || "").replace(/\s+/g, "");
   if (!user || !pass || !to) return false;
   try {
     const tr = nodemailer.createTransport({ service: "gmail", auth: { user, pass } });
