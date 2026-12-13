@@ -14,7 +14,7 @@ async function runExpense(req, payload) {
   await fetch(base + "/.netlify/functions/expense-background", { method: "POST", body: JSON.stringify({ ...payload, key: webhookSecret() }) });
 }
 import { pstore, computeDay, dayText, dayKeyboard, tulumDate, owed, isRebeca, money, REBECA_WEEKLY_BASE, FREELANCERS } from "../lib/payroll.mjs";
-import { pinHash, TEAM, gmail, subText, subKeyboard, recalc, itemLines, STATUS } from "./team.mjs";
+import { pinHash, TEAM, gmail, mailCheck, subText, subKeyboard, recalc, itemLines, STATUS } from "./team.mjs";
 
 // Hand work to the background concierge (it may take up to ~30 seconds).
 async function runConcierge(req, payload) {
@@ -198,6 +198,19 @@ export default async (req) => {
       if (!rest) { await send(chat, "Tell me the booking in your own words:\n<b>/book Maria Lopez, maria@gmail.com, +1 305 433 3445, Reset Aroma 60, tomorrow 3pm</b>\nReturning guest? Just the name or WhatsApp number is enough:\n<b>/book +52 984 123 4567, Reset Aroma 60, viernes 11am, con Rebeca</b>\nNew guests need first + last name, email and WhatsApp number with country code. I\'ll check SimplyBook and ask you to confirm before booking."); return new Response("ok"); }
       await send(chat, "🔎 Checking SimplyBook…");
       await runBook(req, { step: "prepare", text: rest, chat });
+      return new Response("ok");
+    }
+    if (text.startsWith("/emailtest")) {
+      const c = await mailCheck();
+      const to = text.split(/\s+/)[1] || (c.user.includes("@") ? c.user : "");
+      let out = `📧 <b>Email check</b>\nGMAIL_USER: ${esc(c.user)}\nGMAIL_APP_PASSWORD: ${c.passLen ? c.passLen + " characters" + (c.passLen === 16 ? " ✅" : " ⚠️ should be 16") : "❌ not set"}`;
+      if (to) {
+        const ok = await gmail(to, "Test · The Art Spa Tulum", "This is a test email from the Art Spa robot. If you see it, emails work. ✅");
+        const after = await mailCheck();
+        out += ok ? `\n\n✅ Test email sent to ${esc(to)}. Check the inbox (and spam).` : `\n\n❌ Sending failed:\n<code>${esc(after.last?.error || "unknown error")}</code>`;
+      }
+      if (c.last?.error && c.last.at) out += `\n\nLast problem before this test (${c.last.at.slice(0, 16).replace("T", " ")} UTC, to ${esc(c.last.to || "")}):\n<code>${esc(c.last.error)}</code>`;
+      await send(chat, out);
       return new Response("ok");
     }
     if (text.startsWith("/payouts")) {

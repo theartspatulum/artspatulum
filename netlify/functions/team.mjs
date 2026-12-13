@@ -62,12 +62,20 @@ async function services() { return SERVICES; }
 // Email through the spa's Gmail (needs GMAIL_USER + GMAIL_APP_PASSWORD in Netlify). Returns true if sent.
 export async function gmail(to, subject, text) {
   const user = (process.env.GMAIL_USER || "").trim(), pass = (process.env.GMAIL_APP_PASSWORD || "").replace(/\s+/g, "");
-  if (!user || !pass || !to) return false;
+  const note = async (error) => { try { await pstore().setJSON("mail-last", { at: new Date().toISOString(), to, error }); } catch {} };
+  if (!to) return false;
+  if (!user || !pass) { await note(`Missing in Netlify: ${!user ? "GMAIL_USER " : ""}${!pass ? "GMAIL_APP_PASSWORD" : ""}`.trim()); return false; }
   try {
     const tr = nodemailer.createTransport({ service: "gmail", auth: { user, pass } });
     await tr.sendMail({ from: `"The Art Spa Tulum" <${user}>`, to, subject, text });
+    await note("");
     return true;
-  } catch (e) { console.log("mail error", e.message); return false; }
+  } catch (e) { console.log("mail error", e.message); await note(String(e.message || e).slice(0, 300)); return false; }
+}
+
+export async function mailCheck() {
+  const user = (process.env.GMAIL_USER || "").trim(), pass = (process.env.GMAIL_APP_PASSWORD || "").replace(/\s+/g, "");
+  return { user: user || "(not set)", passLen: pass.length, last: await pstore().get("mail-last", { type: "json" }) };
 }
 
 async function emailCopy(base, sub, text) {
