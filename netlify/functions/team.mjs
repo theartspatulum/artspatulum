@@ -5,24 +5,35 @@
 import { createHash } from "node:crypto";
 import { send, esc, webhookSecret } from "../lib/telegram.mjs";
 import { getChat } from "../lib/reputation.mjs";
-import { catalog } from "../lib/concierge.mjs";
-import { pstore, FREELANCERS, amountFor, money } from "../lib/payroll.mjs";
+import { pstore, money } from "../lib/payroll.mjs";
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 export const pinHash = (name, pin) => createHash("sha256").update(`${webhookSecret()}|${name.toLowerCase()}|${pin}`).digest("hex");
 
-function lengths(s) {
-  const fixed = /ritual|couple|pareja|sauna|wrap|facial|ear candl|hydration/i.test(s.name);
-  return [...new Set(fixed ? [s.minutes] : [s.minutes, 60, 75, 90])].filter(Boolean).sort((a, b) => a - b);
-}
+// Therapists on the page and the services they can log, with commissions.
+// "fl" = freelancers, "rebeca" = Rebeca (salary $2,000 + these commissions). Keys = minutes.
+export const TEAM = ["Azar", "Laidi", "Liliana", "Rebeca", "Rosi"];
+const L3 = (a, b, c) => ({ 60: a, 75: b, 90: c });
+const SERVICES = [
+  { id: 1, name: "Relax Massage", fl: L3(500, 600, 700), rebeca: L3(200, 250, 300) },
+  { id: 2, name: "Deep Tissue", fl: L3(500, 600, 700), rebeca: L3(250, 300, 350) },
+  { id: 3, name: "Cacao Butter", fl: L3(500, 600, 700), rebeca: L3(200, 250, 300) },
+  { id: 4, name: "Facial 30 min", fl: { 30: 250 }, rebeca: { 30: 100 } },
+  { id: 5, name: "Facial 60 min", fl: { 60: 500 }, rebeca: { 60: 200 } },
+  { id: 6, name: "Mayan Clay", fl: L3(500, 600, 700), rebeca: L3(250, 300, 350) },
+  { id: 7, name: "Hot Stone", fl: L3(500, 600, 700), rebeca: L3(250, 300, 350) },
+  { id: 8, name: "Lymphatic Massage", fl: L3(500, 600, 700), rebeca: L3(300, 350, 400) },
+  { id: 9, name: "Muscle Recovery", fl: L3(500, 600, 700), rebeca: L3(250, 300, 350) },
+  { id: 10, name: "Ritual", fl: { 90: 700 }, rebeca: { 90: 350 } },
+  // Rebeca only
+  { id: 11, name: "Warm Candle Massage", rebeca: L3(200, 250, 300) },
+  { id: 12, name: "Ayurvedic Honey & Oil", rebeca: L3(200, 250, 300) },
+  { id: 13, name: "Coffee & Cacao Ritual", rebeca: { 90: 300 } },
+];
+const isRebecaName = (n) => /^rebec+a$/i.test(n);
+const ratesFor = (svc, who) => (isRebecaName(who) ? svc.rebeca : svc.fl) || null;
 
-async function services() {
-  const list = (await catalog()).filter((s) => !/^\s*sauna (and|&) (whirlpool|pool)/i.test(s.name));
-  return list.map((s) => {
-    const opts = lengths(s).map((m) => ({ minutes: m, commission: amountFor("Freelancer", s.name, m).amount || 0 }));
-    return { id: s.id, name: s.name.trim(), options: opts };
-  }).filter((s) => s.options.some((o) => o.commission > 0)).sort((a, b) => a.name.localeCompare(b.name));
-}
+async function services() { return SERVICES; }
 
 async function emailCopy(base, sub, text) {
   // Netlify Forms emails the owner (set up once in Netlify: Forms -> Form notifications -> Email)
@@ -32,12 +43,12 @@ async function emailCopy(base, sub, text) {
 
 export default async (req) => {
   const ps = pstore();
-  if (req.method === "GET") return json({ freelancers: FREELANCERS, services: await services() });
+  if (req.method === "GET") return json({ therapists: TEAM, services: SERVICES });
   if (req.method !== "POST") return json({ error: "method" }, 405);
 
   const d = await req.json().catch(() => ({}));
-  const name = FREELANCERS.find((f) => f.toLowerCase() === String(d.name || "").toLowerCase());
-  if (!name) return json({ error: "Elige tu nombre / Pick your name" }, 400);
+  const name = TEAM.find((f) => f.toLowerCase() === String(d.name || "").toLowerCase());
+  if (!name) return json({ error: "Elige el nombre de terapeuta / Pick the therapist name" }, 400);
 
   // PIN check with lockout after 5 wrong tries (15 min)
   const lockKey = "pinfail-" + name;
@@ -51,16 +62,15 @@ export default async (req) => {
   await ps.delete(lockKey);
 
   // Recompute every line on the server (never trust amounts from the browser)
-  const svc = new Map((await services()).map((s) => [s.id, s]));
+  const svc = new Map(SERVICES.map((x) => [x.id, x]));
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Cancun" });
   const items = [];
   for (const it of (Array.isArray(d.items) ? d.items : []).slice(0, 60)) {
-    const s = svc.get(Number(it.service_id));
-    const opt = s?.options.find((o) => o.minutes === Number(it.minutes));
-    const date = String(it.date || "");
-    if (!s || !opt || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today) continue;
+    const s = svc.get(Number(it.service_id)); const rates = s && ratesFor(s, name);
+    const minutes = Number(it.minutes); const date = String(it.date || "");
+    if (!rates || rates[minutes] == null || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today) continue;
     const tip = Math.max(0, Math.min(100000, Math.round(Number(it.tip) || 0)));
-    items.push({ date, service: s.name, minutes: opt.minutes, commission: opt.commission, tip });
+    items.push({ date, service: s.name, minutes, commission: rates[minutes], tip });
   }
   if (!items.length) return json({ error: "Agrega al menos un servicio válido / Add at least one valid service" }, 400);
   items.sort((a, b) => a.date.localeCompare(b.date));

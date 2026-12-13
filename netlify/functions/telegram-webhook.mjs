@@ -14,7 +14,7 @@ async function runExpense(req, payload) {
   await fetch(base + "/.netlify/functions/expense-background", { method: "POST", body: JSON.stringify({ ...payload, key: webhookSecret() }) });
 }
 import { pstore, computeDay, dayText, dayKeyboard, tulumDate, owed, isRebeca, money, REBECA_WEEKLY_BASE, FREELANCERS } from "../lib/payroll.mjs";
-import { pinHash } from "./team.mjs";
+import { pinHash, TEAM } from "./team.mjs";
 
 // Hand work to the background concierge (it may take up to ~30 seconds).
 async function runConcierge(req, payload) {
@@ -180,14 +180,14 @@ export default async (req) => {
     }
     if (text.startsWith("/pins")) {
       const ps = pstore(); const have = [];
-      for (const f of FREELANCERS) have.push(`${(await ps.get("pin-" + f)) ? "✅" : "❌"} ${f}`);
-      await send(chat, "Freelancer PINs:\n" + have.join("\n") + "\n\nSet one: <b>/pin Rosi 4821</b>\nPage: theartspatulum.mx/team/");
+      for (const f of TEAM) have.push(`${(await ps.get("pin-" + f)) ? "✅" : "❌"} ${f}`);
+      await send(chat, "Therapist PINs:\n" + have.join("\n") + "\n\nSet one: <b>/pin Rosi 4821</b>\nPage: theartspatulum.mx/team/");
       return new Response("ok");
     }
     if (text.startsWith("/pin")) {
       const [, who, pin] = text.split(/\s+/);
-      const name = FREELANCERS.find((f) => f.toLowerCase() === String(who || "").toLowerCase());
-      if (!name || !/^\d{4,6}$/.test(pin || "")) { await send(chat, `Use: <b>/pin Name 4821</b> (4–6 digits)\nNames: ${FREELANCERS.join(", ")}`); return new Response("ok"); }
+      const name = TEAM.find((f) => f.toLowerCase() === String(who || "").toLowerCase());
+      if (!name || !/^\d{4,6}$/.test(pin || "")) { await send(chat, `Use: <b>/pin Name 4821</b> (4–6 digits)\nNames: ${TEAM.join(", ")}`); return new Response("ok"); }
       await pstore().set("pin-" + name, pinHash(name, pin));
       await tg("deleteMessage", { chat_id: chat, message_id: update.message.message_id });
       await send(chat, `🔐 PIN saved for <b>${name}</b> (I deleted your message so the PIN isn't left in the chat). Send it to ${name} privately, with the link: theartspatulum.mx/team/`);

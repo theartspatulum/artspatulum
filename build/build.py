@@ -773,7 +773,7 @@ body{background:#f4f1ec} .tm{max-width:760px;margin:0 auto;padding:28px 18px 80p
 <p class="label">The Art Spa Tulum · Equipo</p>
 <h1>Registro de servicios <span class="en">/ Service log</span></h1>
 <p>Agrega cada servicio que realizaste. La comisión se calcula sola. <span class="en">Add each service you did; the commission fills in automatically.</span></p>
-<label>Tu nombre <span class="en">/ Your name</span></label><select id="who"><option value="">—</option></select>
+<label>Nombre de terapeuta <span class="en">/ Therapist name</span></label><select id="who"><option value="">—</option></select>
 <label>Tu PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="••••">
 <div id="rows"></div>
 <button class="btn2" id="add" type="button">+ Agregar servicio <span class="en">/ Add service</span></button>
@@ -785,11 +785,15 @@ body{background:#f4f1ec} .tm{max-width:760px;margin:0 auto;padding:28px 18px 80p
 const $=s=>document.querySelector(s), fmt=n=>'$'+Number(n||0).toLocaleString('en-US');
 const today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Cancun'});
 let CAT={services:[]};
-function opts(s){return s?s.options.map(o=>`<option value="${o.minutes}">${o.minutes} min</option>`).join(''):''}
+const isReb=()=>/^rebec+a$/i.test($('#who').value);
+const rates=s=>s?(isReb()?s.rebeca:s.fl):null;
+const avail=()=>CAT.services.filter(s=>rates(s));
+function opts(s){const r=rates(s);return r?Object.keys(r).map(m=>`<option value="${m}">${m} min</option>`).join(''):''}
+function svcOpts(){return '<option value="">—</option>'+avail().map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}
 function addRow(){
   const r=document.createElement('div'); r.className='row';
   r.innerHTML=`<button class="del" type="button" title="Quitar">×</button>
-  <label>Tratamiento <span class="en">/ Treatment</span></label><select class="svc"><option value="">—</option>${CAT.services.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select>
+  <label>Tratamiento <span class="en">/ Treatment</span></label><select class="svc">${svcOpts()}</select>
   <div class="grid"><div><label>Fecha <span class="en">/ Date</span></label><input class="date" type="date" max="${today}" value="${today}"></div>
   <div><label>Duración <span class="en">/ Length</span></label><select class="min"></select></div></div>
   <div class="grid"><div class="comm">Comisión: <b class="c">$0</b></div>
@@ -801,14 +805,15 @@ function addRow(){
 }
 function rows(){return [...document.querySelectorAll('.row')].map(r=>{
   const s=CAT.services.find(x=>x.id==r.querySelector('.svc').value); const m=Number(r.querySelector('.min').value);
-  const o=s&&s.options.find(x=>x.minutes===m); return {el:r,service_id:s&&s.id,minutes:m,date:r.querySelector('.date').value,tip:Number(r.querySelector('.tip').value)||0,commission:o?o.commission:0}})}
+  const rr=rates(s); return {el:r,service_id:s&&rr&&s.id,minutes:m,date:r.querySelector('.date').value,tip:Number(r.querySelector('.tip').value)||0,commission:rr&&rr[m]!=null?rr[m]:0}})}
 function calc(){let c=0,t=0;for(const x of rows()){x.el.querySelector('.c').textContent=fmt(x.commission);c+=x.commission;t+=x.tip}
   $('#tc').textContent=fmt(c);$('#tt').textContent=fmt(t);$('#tg').textContent=fmt(c+t)}
 function say(t,ok){$('#msg').innerHTML=`<div class="msg ${ok?'ok':'err'}">${t}</div>`}
 $('#add').onclick=addRow;
+$('#who').onchange=()=>{for(const r of document.querySelectorAll('.row')){const sel=r.querySelector('.svc'),v=sel.value;sel.innerHTML=svcOpts();sel.value=v;if(!sel.value){r.querySelector('.min').innerHTML=''}else{const mv=r.querySelector('.min').value;r.querySelector('.min').innerHTML=opts(CAT.services.find(x=>x.id==sel.value));r.querySelector('.min').value=mv}}calc()};
 $('#send').onclick=async()=>{
   const items=rows().filter(x=>x.service_id).map(({service_id,minutes,date,tip})=>({service_id,minutes,date,tip}));
-  if(!$('#who').value) return say('Elige tu nombre / Pick your name');
+  if(!$('#who').value) return say('Elige el nombre de terapeuta / Pick the therapist name');
   if(!items.length) return say('Agrega al menos un servicio / Add at least one service');
   $('#send').disabled=true; say('Enviando… / Sending…',true);
   try{const r=await fetch('/.netlify/functions/team',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:$('#who').value,pin:$('#pin').value,items})});
@@ -818,7 +823,7 @@ $('#send').onclick=async()=>{
   }catch(e){say(e.message)} finally{$('#send').disabled=false}
 };
 fetch('/.netlify/functions/team').then(r=>r.json()).then(j=>{CAT=j;
-  $('#who').innerHTML='<option value="">—</option>'+j.freelancers.map(f=>`<option>${f}</option>`).join('');addRow()})
+  $('#who').innerHTML='<option value="">—</option>'+j.therapists.map(f=>`<option>${f}</option>`).join('');addRow()})
   .catch(()=>say('No se pudo cargar la lista. Recarga la página. / Could not load, please reload.'));
 </script></body></html>"""
 
