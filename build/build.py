@@ -785,8 +785,8 @@ body{background:#f4f1ec} .tm{max-width:760px;margin:0 auto;padding:22px 18px 80p
 <label data-t="who"></label><select id="who"></select>
 <div id="otherBox" hidden><label data-t="first"></label><input id="first" autocomplete="given-name"></div>
 <div id="pinBox"><label data-t="pin"></label><input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="••••"></div>
-<label><span data-t="email"></span> <span id="emailOpt" data-t="optional" style="font-weight:400;color:#8a8178"></span></label>
-<input id="email" type="email" autocomplete="email" placeholder="nombre@gmail.com"><div class="hint" data-t="emailHint"></div>
+<div id="emailBox" hidden><label data-t="email"></label>
+<input id="email" type="email" autocomplete="email" placeholder="nombre@gmail.com"><div class="hint" data-t="emailHint"></div></div>
 <div id="rows"></div>
 <button class="btn2" id="add" type="button" data-t="add"></button>
 <div class="tot"><div><span data-t="comms"></span><span id="tc">$0</span></div><div><span data-t="tips"></span><span id="tt">$0</span></div><div class="big"><span>Total</span><span id="tg">$0</span></div></div>
@@ -809,7 +809,6 @@ function svcOpts(){return '<option value="">—</option>'+avail().map(s=>`<optio
 function paint(){document.documentElement.lang=L;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
   document.querySelectorAll('.lang button').forEach(b=>b.classList.toggle('on',b.dataset.l===L));
   const v=$('#who').value;$('#who').innerHTML='<option value="">—</option>'+CAT.therapists.map(f=>`<option>${f}</option>`).join('')+`<option value="__other">${t('other')}</option>`;$('#who').value=v;
-  $('#emailOpt').hidden=isOther();
   for(const r of document.querySelectorAll('.row')){const sel=r.querySelector('.svc'),v=sel.value;sel.innerHTML=svcOpts();sel.value=v;r.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t))}}
 function addRow(){
   const r=document.createElement('div'); r.className='row';
@@ -832,7 +831,7 @@ function calc(){let c=0,tp=0;for(const x of rows()){x.el.querySelector('.c').tex
 function say(m,ok){$('#msg').innerHTML=`<div class="msg ${ok?'ok':'err'}">${m}</div>`}
 document.querySelectorAll('.lang button').forEach(b=>b.onclick=()=>{L=b.dataset.l;localStorage.setItem('tmLang',L);paint()});
 $('#add').onclick=addRow;
-$('#who').onchange=()=>{const o=isOther();$('#otherBox').hidden=!o;$('#pinBox').hidden=o;$('#emailOpt').hidden=o;
+$('#who').onchange=()=>{const o=isOther();$('#otherBox').hidden=!o;$('#pinBox').hidden=o;$('#emailBox').hidden=!o;
   for(const r of document.querySelectorAll('.row')){const sel=r.querySelector('.svc'),v=sel.value,mv=r.querySelector('.min').value;sel.innerHTML=svcOpts();sel.value=v;
     r.querySelector('.min').innerHTML=sel.value?opts(CAT.services.find(x=>x.id==sel.value)):'';r.querySelector('.min').value=mv}calc()};
 $('#email').value=localStorage.getItem('tmEmail')||'';

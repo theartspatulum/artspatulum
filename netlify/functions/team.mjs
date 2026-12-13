@@ -105,7 +105,8 @@ export default async (req) => {
   const commissions = items.reduce((t, i) => t + i.commission, 0);
   const tips = items.reduce((t, i) => t + i.tip, 0);
   const id = Date.now().toString(36);
-  const sub = { id, name, other, email: validEmail ? email : "", items, commissions, tips, total: commissions + tips, at: new Date().toISOString(), status: "pending" };
+  const savedEmail = other ? "" : (await ps.get("email-" + name)) || "";
+  const sub = { id, name, other, email: savedEmail || (validEmail ? email : ""), items, commissions, tips, total: commissions + tips, at: new Date().toISOString(), status: "pending" };
   await ps.setJSON("sub-" + id, sub);
 
   const lines = items.map((i, n) => `${n + 1}. ${i.date} · ${i.service} · ${i.minutes} min · ${money(i.commission)}${i.tip ? ` + tip ${money(i.tip)}` : ""}`);

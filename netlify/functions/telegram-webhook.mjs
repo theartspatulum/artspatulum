@@ -178,10 +178,21 @@ export default async (req) => {
       }
       return new Response("ok");
     }
-    if (text.startsWith("/pins")) {
+    if (text.startsWith("/pins") || text.startsWith("/team")) {
       const ps = pstore(); const have = [];
-      for (const f of TEAM) have.push(`${(await ps.get("pin-" + f)) ? "✅" : "❌"} ${f}`);
-      await send(chat, "Therapist PINs:\n" + have.join("\n") + "\n\nSet one: <b>/pin Rosi 4821</b>\nPage: theartspatulum.mx/team/");
+      for (const f of TEAM) {
+        const em = await ps.get("email-" + f);
+        have.push(`${(await ps.get("pin-" + f)) ? "🔐" : "❌"} ${f}${em ? " · 📧 " + esc(em) : " · no email"}`);
+      }
+      await send(chat, "Team (🔐 = has PIN):\n" + have.join("\n") + "\n\nSet PIN: <b>/pin Rosi 4821</b>\nSet email: <b>/email Rosi rosi@gmail.com</b>\nRemove email: <b>/email Rosi off</b>\nPage: theartspatulum.mx/team/");
+      return new Response("ok");
+    }
+    if (text.startsWith("/email")) {
+      const [, who, addr] = text.split(/\s+/);
+      const name = TEAM.find((f) => f.toLowerCase() === String(who || "").toLowerCase());
+      if (!name || !addr || !(/^off$/i.test(addr) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr))) { await send(chat, `Use: <b>/email Rosi rosi@gmail.com</b>\nNames: ${TEAM.join(", ")}`); return new Response("ok"); }
+      if (/^off$/i.test(addr)) { await pstore().delete("email-" + name); await send(chat, `📧 Email removed for <b>${name}</b>.`); }
+      else { await pstore().set("email-" + name, addr.toLowerCase()); await send(chat, `📧 Saved: <b>${name}</b> will get a copy of every report at ${esc(addr.toLowerCase())}`); }
       return new Response("ok");
     }
     if (text.startsWith("/pin")) {
