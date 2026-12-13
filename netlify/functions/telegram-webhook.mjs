@@ -14,7 +14,7 @@ async function runExpense(req, payload) {
   await fetch(base + "/.netlify/functions/expense-background", { method: "POST", body: JSON.stringify({ ...payload, key: webhookSecret() }) });
 }
 import { pstore, computeDay, dayText, dayKeyboard, tulumDate, owed, isRebeca, money, REBECA_WEEKLY_BASE, FREELANCERS } from "../lib/payroll.mjs";
-import { pinHash, TEAM } from "./team.mjs";
+import { pinHash, TEAM, gmail } from "./team.mjs";
 
 // Hand work to the background concierge (it may take up to ~30 seconds).
 async function runConcierge(req, payload) {
@@ -53,8 +53,18 @@ export default async (req) => {
         if (!sub) { await send(chat, "That submission isn't saved anymore."); return new Response("ok"); }
         sub.status = { tmok: "approved", tmpd: "paid", tmpe: "pending" }[action]; sub[sub.status + "_at"] = new Date().toISOString();
         await ps.setJSON("sub-" + key, sub);
+        let mailed = "";
+        if (sub.email && (sub.status === "approved" || sub.status === "paid")) {
+          const list = sub.items.map((i, n) => `${n + 1}. ${i.date} · ${i.service} · ${i.minutes} min · ${money(i.commission)}${i.tip ? " + tip " + money(i.tip) : ""}`).join("\n");
+          const sum = `\n\nComisiones / Commissions: ${money(sub.commissions)}\nPropinas / Tips: ${money(sub.tips)}\nTotal: ${money(sub.total)}\n\nRef #${sub.id}`;
+          const es = sub.status === "approved"
+            ? [`Reporte aprobado ✅ · ${money(sub.total)}`, `Hola ${sub.name},\n\nTu reporte de servicios fue aprobado y está listo para pago.\n(Your service report was approved and is ready to be paid.)\n\n`]
+            : [`Pago realizado 💸 · ${money(sub.total)}`, `Hola ${sub.name},\n\nTu pago fue realizado. ¡Gracias por tu trabajo!\n(Your payment has been made. Thank you for your work!)\n\n`];
+          const ok = await gmail(sub.email, es[0], es[1] + list + sum + "\n\nThe Art Spa Tulum");
+          mailed = ok ? `\n📧 Email sent to ${esc(sub.email)}` : "\n⚠️ Email not sent (check the Gmail app password in Netlify)";
+        }
         const label = { approved: "✅ Approved", paid: "💸 Paid", pending: "⏳ Back to pending" }[sub.status];
-        await send(chat, `${label}: ${esc(sub.name)} · ${money(sub.total)} (#${key})`,
+        await send(chat, `${label}: ${esc(sub.name)} · ${money(sub.total)} (#${key})${mailed}`,
           { reply_markup: { inline_keyboard: [sub.status === "paid" ? [{ text: "↩️ Undo: back to pending", callback_data: `tmpe:${key}` }] : [{ text: "💸 Mark paid", callback_data: `tmpd:${key}` }, { text: "⏳ Pending", callback_data: `tmpe:${key}` }]] } });
         return new Response("ok");
       }

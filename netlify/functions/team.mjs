@@ -37,7 +37,7 @@ const ratesFor = (svc, who) => (isRebecaName(who) ? svc.rebeca : svc.fl) || null
 async function services() { return SERVICES; }
 
 // Email through the spa's Gmail (needs GMAIL_USER + GMAIL_APP_PASSWORD in Netlify). Returns true if sent.
-async function gmail(to, subject, text) {
+export async function gmail(to, subject, text) {
   const user = (process.env.GMAIL_USER || "").trim(), pass = (process.env.GMAIL_APP_PASSWORD || "").replace(/\s+/g, "");
   if (!user || !pass || !to) return false;
   try {
@@ -106,7 +106,7 @@ export default async (req) => {
   const tips = items.reduce((t, i) => t + i.tip, 0);
   const id = Date.now().toString(36);
   const savedEmail = other ? "" : (await ps.get("email-" + name)) || "";
-  const sub = { id, name, other, email: savedEmail || (validEmail ? email : ""), items, commissions, tips, total: commissions + tips, at: new Date().toISOString(), status: "pending" };
+  const sub = { id, lang: d.lang === "en" ? "en" : "es", name, other, email: savedEmail || (validEmail ? email : ""), items, commissions, tips, total: commissions + tips, at: new Date().toISOString(), status: "pending" };
   await ps.setJSON("sub-" + id, sub);
 
   const lines = items.map((i, n) => `${n + 1}. ${i.date} · ${i.service} · ${i.minutes} min · ${money(i.commission)}${i.tip ? ` + tip ${money(i.tip)}` : ""}`);
