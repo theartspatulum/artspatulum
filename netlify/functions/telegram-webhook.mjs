@@ -14,7 +14,7 @@ async function runExpense(req, payload) {
   await fetch(base + "/.netlify/functions/expense-background", { method: "POST", body: JSON.stringify({ ...payload, key: webhookSecret() }) });
 }
 import { pstore, computeDay, dayText, dayKeyboard, tulumDate, owed, isRebeca, money, REBECA_WEEKLY_BASE, FREELANCERS } from "../lib/payroll.mjs";
-import { pinHash, TEAM, gmail } from "./team.mjs";
+import { pinHash, TEAM, gmail, subText, subKeyboard, recalc, itemLines, STATUS } from "./team.mjs";
 
 // Hand work to the background concierge (it may take up to ~30 seconds).
 async function runConcierge(req, payload) {
@@ -48,24 +48,31 @@ export default async (req) => {
       if (action === "mgok") { await send(chat, "⏳ Updating SimplyBook…"); await runBook(req, { step: "manage-confirm", id: key, chat }); return new Response("ok"); }
       if (action === "mgno") { await cstoreDel("mgreq-" + key); await send(chat, "👍 Kept as is, nothing changed."); return new Response("ok"); }
       if (action === "bkno") { await cstoreDel("bkreq-" + key); await send(chat, "👍 Cancelled, nothing was booked."); return new Response("ok"); }
-      if (["tmok", "tmpd", "tmpe"].includes(action)) {
+      if (["tmok", "tmpd", "tmpe", "tmed", "tmcx", "tmcy", "tmcn"].includes(action)) {
         const ps = pstore(); const sub = await ps.get("sub-" + key, { type: "json" });
         if (!sub) { await send(chat, "That submission isn't saved anymore."); return new Response("ok"); }
-        sub.status = { tmok: "approved", tmpd: "paid", tmpe: "pending" }[action]; sub[sub.status + "_at"] = new Date().toISOString();
+        if (action === "tmed") {
+          await ps.set("tm-edit", key);
+          await send(chat, subText(sub) + `\n\n✏️ <b>Editing ${esc(sub.name)}'s report.</b> Send one change per message:\n<b>2 600</b> – line 2 commission $600\n<b>2 tip 150</b> – line 2 tip $150\n<b>2 date 12/12</b> – change line 2 date\n<b>del 2</b> – remove line 2\n<b>add 12/12 Deep Tissue 90 700 100</b> – add a line (date, service, minutes, commission, tip)\n<b>done</b> – finish`);
+          return new Response("ok");
+        }
+        if (action === "tmcx") { await send(chat, `Cancel ${esc(sub.name)}'s report (${money(sub.total)})? ${sub.email ? "They'll get an email." : ""}`, { reply_markup: { inline_keyboard: [[{ text: "Yes, cancel it", callback_data: `tmcy:${key}` }, { text: "No, keep it", callback_data: `tmcn:${key}` }]] } }); return new Response("ok"); }
+        if (action === "tmcn") { await send(chat, "👍 Kept, nothing changed."); return new Response("ok"); }
+        sub.status = { tmok: "approved", tmpd: "paid", tmpe: "pending", tmcy: "cancelled" }[action]; sub[sub.status + "_at"] = new Date().toISOString();
         await ps.setJSON("sub-" + key, sub);
         let mailed = "";
-        if (sub.email && (sub.status === "approved" || sub.status === "paid")) {
-          const list = sub.items.map((i, n) => `${n + 1}. ${i.date} · ${i.service} · ${i.minutes} min · ${money(i.commission)}${i.tip ? " + tip " + money(i.tip) : ""}`).join("\n");
+        if (sub.email && ["approved", "paid", "cancelled"].includes(sub.status)) {
           const sum = `\n\nComisiones / Commissions: ${money(sub.commissions)}\nPropinas / Tips: ${money(sub.tips)}\nTotal: ${money(sub.total)}\n\nRef #${sub.id}`;
-          const es = sub.status === "approved"
-            ? [`Reporte aprobado ✅ · ${money(sub.total)}`, `Hola ${sub.name},\n\nTu reporte de servicios fue aprobado y está listo para pago.\n(Your service report was approved and is ready to be paid.)\n\n`]
-            : [`Pago realizado 💸 · ${money(sub.total)}`, `Hola ${sub.name},\n\nTu pago fue realizado. ¡Gracias por tu trabajo!\n(Your payment has been made. Thank you for your work!)\n\n`];
-          const ok = await gmail(sub.email, es[0], es[1] + list + sum + "\n\nThe Art Spa Tulum");
+          const edited = sub.edited ? "Nota: Leon ajustó tu reporte; este es el reporte final.\n(Note: your report was adjusted; this is the final version.)\n\n" : "";
+          const msg = {
+            approved: [`Reporte aprobado ✅ · ${money(sub.total)}`, `Hola ${sub.name},\n\nTu reporte de servicios fue aprobado y está listo para pago.\n(Your service report was approved and is ready to be paid.)\n\n${edited}`],
+            paid: [`Pago realizado 💸 · ${money(sub.total)}`, `Hola ${sub.name},\n\nTu pago fue realizado. ¡Gracias por tu trabajo!\n(Your payment has been made. Thank you for your work!)\n\n${edited}`],
+            cancelled: [`Reporte cancelado ❌`, `Hola ${sub.name},\n\nTu reporte de servicios fue cancelado y no se pagará. Si crees que es un error, habla con Leon o envía un nuevo reporte.\n(Your service report was cancelled and won't be paid. If you think this is a mistake, talk to Leon or submit a new report.)\n\n`],
+          }[sub.status];
+          const ok = await gmail(sub.email, msg[0], msg[1] + itemLines(sub).join("\n") + sum + "\n\nThe Art Spa Tulum");
           mailed = ok ? `\n📧 Email sent to ${esc(sub.email)}` : "\n⚠️ Email not sent (check the Gmail app password in Netlify)";
         }
-        const label = { approved: "✅ Approved", paid: "💸 Paid", pending: "⏳ Back to pending" }[sub.status];
-        await send(chat, `${label}: ${esc(sub.name)} · ${money(sub.total)} (#${key})${mailed}`,
-          { reply_markup: { inline_keyboard: [sub.status === "paid" ? [{ text: "↩️ Undo: back to pending", callback_data: `tmpe:${key}` }] : [{ text: "💸 Mark paid", callback_data: `tmpd:${key}` }, { text: "⏳ Pending", callback_data: `tmpe:${key}` }]] } });
+        await send(chat, subText(sub) + mailed, { reply_markup: subKeyboard(sub) });
         return new Response("ok");
       }
       if (["pyok", "pyed", "flpaid"].includes(action)) {
@@ -125,6 +132,27 @@ export default async (req) => {
     }
     if (!owner || chat !== String(owner)) return new Response("ok");
 
+    // ---- Team report editing ----
+    const tmEdit = await pstore().get("tm-edit");
+    if (tmEdit && !text.startsWith("/")) {
+      const ps = pstore(); const sub = await ps.get("sub-" + tmEdit, { type: "json" });
+      if (!sub) { await ps.delete("tm-edit"); return new Response("ok"); }
+      if (/^done$/i.test(text)) { await ps.delete("tm-edit"); await send(chat, subText(sub), { reply_markup: subKeyboard(sub) }); return new Response("ok"); }
+      const year = new Date().getFullYear();
+      const toDate = (x) => { if (/^\d{4}-\d{2}-\d{2}$/.test(x)) return x; const m = x.match(/^(\d{1,2})[/.-](\d{1,2})$/); return m ? `${year}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : null; };
+      let m, ok = true;
+      if ((m = text.match(/^del(?:ete)?\s+(\d+)$/i))) ok = !!sub.items.splice(Number(m[1]) - 1, 1).length;
+      else if ((m = text.match(/^add\s+(\S+)\s+(.+?)\s+(\d+)\s+(\d+)(?:\s+(\d+))?$/i)) && toDate(m[1])) sub.items.push({ date: toDate(m[1]), service: m[2], minutes: Number(m[3]), commission: Number(m[4]), tip: Number(m[5] || 0), note: "added by Leon" });
+      else if ((m = text.match(/^(\d+)\s+tip\s+(\d+)$/i))) { const l = sub.items[Number(m[1]) - 1]; if (l) l.tip = Number(m[2]); else ok = false; }
+      else if ((m = text.match(/^(\d+)\s+date\s+(\S+)$/i))) { const l = sub.items[Number(m[1]) - 1]; const dt = toDate(m[2]); if (l && dt) l.date = dt; else ok = false; }
+      else if ((m = text.match(/^(\d+)\s+(\d+)$/))) { const l = sub.items[Number(m[1]) - 1]; if (l) l.commission = Number(m[2]); else ok = false; }
+      else ok = false;
+      if (!ok) { await send(chat, "I didn't get that. Examples: <b>2 600</b>, <b>2 tip 150</b>, <b>2 date 12/12</b>, <b>del 2</b>, <b>add 12/12 Deep Tissue 90 700 100</b>, <b>done</b>"); return new Response("ok"); }
+      sub.edited = true; recalc(sub); await ps.setJSON("sub-" + tmEdit, sub);
+      await send(chat, subText(sub) + "\n\n<i>Keep editing, or send</i> <b>done</b>");
+      return new Response("ok");
+    }
+
     // ---- Payroll ----
     const editing = await s.get("py-edit");
     if (editing && !text.startsWith("/")) {
@@ -176,16 +204,12 @@ export default async (req) => {
       const ps = pstore(); const all = [];
       const { blobs } = await ps.list({ prefix: "sub-" });
       for (const b of blobs) { const x = await ps.get(b.key, { type: "json" }); if (x) all.push(x); }
-      const showPaid = /paid|all/i.test(text);
-      const list = all.filter((x) => showPaid || x.status !== "paid").sort((a, b) => a.at.localeCompare(b.at)).slice(-25);
-      if (!list.length) { await send(chat, showPaid ? "No submissions yet." : "🎉 Nothing pending: every submission is paid.\nSee all: <b>/payouts all</b>"); return new Response("ok"); }
-      const icon = { submitted: "⏳ Pending", pending: "⏳ Pending", approved: "✅ Approved", paid: "💸 Paid" };
-      const due = list.filter((x) => x.status !== "paid").reduce((t, x) => t + x.total, 0);
-      await send(chat, `🧾 <b>Freelancer payouts</b>${showPaid ? " (all)" : " (unpaid)"}\nStill to pay: <b>${money(due)}</b>`);
-      for (const x of list) {
-        await send(chat, `${icon[x.status] || x.status} · <b>${esc(x.name)}</b> · ${money(x.total)}\n${x.items.length} service(s), ${x.items[0].date}${x.items.length > 1 ? " → " + x.items[x.items.length - 1].date : ""} · submitted ${x.at.slice(0, 10)}`,
-          { reply_markup: { inline_keyboard: [x.status === "paid" ? [{ text: "↩️ Back to pending", callback_data: `tmpe:${x.id}` }] : [{ text: "💸 Mark paid", callback_data: `tmpd:${x.id}` }, { text: x.status === "approved" ? "⏳ Pending" : "✅ Approve", callback_data: `${x.status === "approved" ? "tmpe" : "tmok"}:${x.id}` }]] } });
-      }
+      const showAll = /paid|all/i.test(text);
+      const list = all.filter((x) => showAll || !["paid", "cancelled"].includes(x.status)).sort((a, b) => a.at.localeCompare(b.at)).slice(-25);
+      if (!list.length) { await send(chat, showAll ? "No submissions yet." : "🎉 Nothing pending: every report is paid or cancelled.\nSee all: <b>/payouts all</b>"); return new Response("ok"); }
+      const due = list.filter((x) => !["paid", "cancelled"].includes(x.status)).reduce((t, x) => t + x.total, 0);
+      await send(chat, `🧾 <b>Therapist reports</b>${showAll ? " (all)" : " (to pay)"}\nStill to pay: <b>${money(due)}</b>`);
+      for (const x of list) await send(chat, `${STATUS[x.status] || x.status} · <b>${esc(x.name)}</b> · ${money(x.total)}\n${x.items.length} service(s)${x.items.length ? `, ${x.items[0].date}${x.items.length > 1 ? " → " + x.items[x.items.length - 1].date : ""}` : ""} · submitted ${x.at.slice(0, 10)}${x.edited ? " · ✏️ edited" : ""}`, { reply_markup: subKeyboard(x) });
       return new Response("ok");
     }
     if (text.startsWith("/pins") || text.startsWith("/team")) {

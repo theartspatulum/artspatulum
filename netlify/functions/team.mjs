@@ -8,6 +8,29 @@ import { getChat } from "../lib/reputation.mjs";
 import { pstore, money } from "../lib/payroll.mjs";
 import nodemailer from "nodemailer";
 
+
+// ---- Shared helpers for Telegram (text, buttons, totals) ----
+export const STATUS = { submitted: "⏳ Pending", pending: "⏳ Pending", approved: "✅ Approved", paid: "💸 Paid", cancelled: "❌ Cancelled" };
+export function recalc(sub) {
+  sub.items.sort((a, b) => a.date.localeCompare(b.date));
+  sub.commissions = sub.items.reduce((t, i) => t + (Number(i.commission) || 0), 0);
+  sub.tips = sub.items.reduce((t, i) => t + (Number(i.tip) || 0), 0);
+  sub.total = sub.commissions + sub.tips;
+  return sub;
+}
+export const itemLines = (sub) => sub.items.map((i, n) => `${n + 1}. ${i.date} · ${i.service} · ${i.minutes} min · ${money(i.commission)}${i.tip ? ` + tip ${money(i.tip)}` : ""}`);
+export function subText(sub) {
+  return `${STATUS[sub.status] || sub.status} · 🧾 <b>${esc(sub.name)}</b>${sub.other ? " (Other, no PIN)" : ""}${sub.email ? " · " + esc(sub.email) : ""}${sub.edited ? " · ✏️ edited" : ""}\n\n${esc(itemLines(sub).join("\n") || "(no services)")}\n\nCommissions: <b>${money(sub.commissions)}</b>\nTips: <b>${money(sub.tips)}</b>\n<b>Total to pay: ${money(sub.total)}</b>\n#${sub.id}`;
+}
+export function subKeyboard(sub) {
+  const id = sub.id, b = (text, a) => ({ text, callback_data: `${a}:${id}` });
+  if (sub.status === "paid") return { inline_keyboard: [[b("↩️ Back to pending", "tmpe")]] };
+  if (sub.status === "cancelled") return { inline_keyboard: [[b("↩️ Restore (pending)", "tmpe")]] };
+  return { inline_keyboard: [
+    sub.status === "approved" ? [b("💸 Mark paid", "tmpd"), b("⏳ Pending", "tmpe")] : [b("✅ Approve", "tmok"), b("💸 Mark paid", "tmpd")],
+    [b("✏️ Edit", "tmed"), b("❌ Cancel", "tmcx")]] };
+}
+
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 export const pinHash = (name, pin) => createHash("sha256").update(`${webhookSecret()}|${name.toLowerCase()}|${pin}`).digest("hex");
 
@@ -111,9 +134,7 @@ export default async (req) => {
 
   const lines = items.map((i, n) => `${n + 1}. ${i.date} · ${i.service} · ${i.minutes} min · ${money(i.commission)}${i.tip ? ` + tip ${money(i.tip)}` : ""}`);
   const owner = await getChat();
-  if (owner) await send(owner,
-    `⏳ <b>Pending</b> · 🧾 <b>${esc(name)}</b>${other ? " (Other, no PIN)" : ""}${sub.email ? " · " + esc(sub.email) : ""} submitted ${items.length} service${items.length > 1 ? "s" : ""}\n\n${esc(lines.join("\n"))}\n\nCommissions: <b>${money(commissions)}</b>\nTips: <b>${money(tips)}</b>\n<b>Total to pay: ${money(sub.total)}</b>`,
-    { reply_markup: { inline_keyboard: [[{ text: "✅ Approve", callback_data: `tmok:${id}` }, { text: "💸 Mark paid", callback_data: `tmpd:${id}` }]] } });
+  if (owner) await send(owner, subText(sub), { reply_markup: subKeyboard(sub) });
   const totals = `\n\nCommissions / Comisiones: ${money(commissions)}\nTips / Propinas: ${money(tips)}\nTotal: ${money(sub.total)}`;
   const ownerMail = process.env.GMAIL_USER;
   const sentOwner = await gmail(ownerMail, `Service log: ${name} · ${money(sub.total)}`, `${name}${other ? " (Other)" : ""}${sub.email ? " <" + sub.email + ">" : ""} submitted:\n\n${lines.join("\n")}${totals}\n\nRef #${id}`);
