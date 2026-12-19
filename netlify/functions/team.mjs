@@ -23,11 +23,12 @@ export function subText(sub) {
   return `${STATUS[sub.status] || sub.status} · 🧾 <b>${esc(sub.name)}</b>${sub.other ? " (Other, no PIN)" : ""}${sub.email ? " · " + esc(sub.email) : ""}${sub.edited ? " · ✏️ edited" : ""}\n\n${esc(itemLines(sub).join("\n") || "(no services)")}\n\nCommissions: <b>${money(sub.commissions)}</b>\nTips: <b>${money(sub.tips)}</b>\n<b>Total to pay: ${money(sub.total)}</b>\n#${sub.id}`;
 }
 export function subKeyboard(sub) {
-  const id = sub.id, b = (text, a) => ({ text, callback_data: `${a}:${id}` });
-  if (sub.status === "paid") return { inline_keyboard: [[b("↩️ Back to pending", "tmpe")]] };
-  if (sub.status === "cancelled") return { inline_keyboard: [[b("↩️ Restore (pending)", "tmpe")]] };
+  // Done steps show as ☑️ and do nothing when tapped ("tmx"); Edit reopens the report.
+  const id = sub.id, b = (text, a) => ({ text, callback_data: `${a}:${id}` }), done = (text) => b(text, "tmx");
+  if (sub.status === "cancelled") return { inline_keyboard: [[done("✖️ Cancelled")], [b("✏️ Edit (reopen)", "tmed")]] };
+  if (sub.status === "paid") return { inline_keyboard: [[done("☑️ Approved"), done("☑️ Paid")], [b("✏️ Edit (reopen)", "tmed")]] };
   return { inline_keyboard: [
-    sub.status === "approved" ? [b("💸 Mark paid", "tmpd"), b("⏳ Pending", "tmpe")] : [b("✅ Approve", "tmok"), b("💸 Mark paid", "tmpd")],
+    [sub.status === "approved" ? done("☑️ Approved") : b("✅ Approve", "tmok"), b("💸 Mark paid", "tmpd")],
     [b("✏️ Edit", "tmed"), b("❌ Cancel", "tmcx")]] };
 }
 

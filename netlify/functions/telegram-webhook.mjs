@@ -73,16 +73,26 @@ export default async (req) => {
         await send(chat, `💸 <b>${esc(key)}</b> marked paid: ${subs.length} report(s), <b>${money(tot)}</b>${mailed}`);
         return new Response("ok");
       }
+      if (action === "tmx") return new Response("ok");   // already-done button: nothing to do
       if (["tmok", "tmpd", "tmpe", "tmed", "tmcx", "tmcy", "tmcn"].includes(action)) {
         const ps = pstore(); const sub = await ps.get("sub-" + key, { type: "json" });
         if (!sub) { await send(chat, "That submission isn't saved anymore."); return new Response("ok"); }
-        if (action === "tmed") {
-          await ps.set("tm-edit", key);
-          await send(chat, subText(sub) + `\n\n✏️ <b>Editing ${esc(sub.name)}'s report.</b> Send one change per message:\n<b>2 600</b> – line 2 commission $600\n<b>2 tip 150</b> – line 2 tip $150\n<b>2 date 12/12</b> – change line 2 date\n<b>del 2</b> – remove line 2\n<b>add 12/12 Deep Tissue 90 700 100</b> – add a line (date, service, minutes, commission, tip)\n<b>done</b> – finish`);
+        const mid = q.message.message_id;
+        const show = (extra = "", markup = subKeyboard(sub)) =>
+          tg("editMessageText", { chat_id: chat, message_id: mid, text: subText(sub) + extra, parse_mode: "HTML", disable_web_page_preview: true, reply_markup: markup });
+        if (action === "tmcx") {   // ask "are you sure?" on the same message
+          await tg("editMessageReplyMarkup", { chat_id: chat, message_id: mid, reply_markup: { inline_keyboard: [[{ text: "❌ Yes, cancel it", callback_data: `tmcy:${key}` }, { text: "↩️ No, keep it", callback_data: `tmcn:${key}` }]] } });
           return new Response("ok");
         }
-        if (action === "tmcx") { await send(chat, `Cancel ${esc(sub.name)}'s report (${money(sub.total)})? ${sub.email ? "They'll get an email." : ""}`, { reply_markup: { inline_keyboard: [[{ text: "Yes, cancel it", callback_data: `tmcy:${key}` }, { text: "No, keep it", callback_data: `tmcn:${key}` }]] } }); return new Response("ok"); }
-        if (action === "tmcn") { await send(chat, "👍 Kept, nothing changed."); return new Response("ok"); }
+        if (action === "tmcn") { await show(); return new Response("ok"); }
+        if (action === "tmed") {   // Edit reopens the report: buttons become active again
+          if (["approved", "paid", "cancelled"].includes(sub.status)) { sub.status = "pending"; sub.reopened_at = new Date().toISOString(); }
+          await ps.setJSON("sub-" + key, sub);
+          await ps.set("tm-edit", key);
+          await show("\n\n✏️ <i>Editing… instructions below</i>");
+          await send(chat, `✏️ <b>Editing ${esc(sub.name)}'s report.</b> Send one change per message:\n<b>2 600</b> – line 2 commission $600\n<b>2 tip 150</b> – line 2 tip $150\n<b>2 date 12/12</b> – change line 2 date\n<b>del 2</b> – remove line 2\n<b>add 12/12 Deep Tissue 90 700 100</b> – add a line (date, service, minutes, commission, tip)\n<b>done</b> – finish`);
+          return new Response("ok");
+        }
         sub.status = { tmok: "approved", tmpd: "paid", tmpe: "pending", tmcy: "cancelled" }[action]; sub[sub.status + "_at"] = new Date().toISOString();
         await ps.setJSON("sub-" + key, sub);
         let mailed = "";
@@ -95,9 +105,9 @@ export default async (req) => {
             cancelled: [`Reporte cancelado ❌`, `Hola ${sub.name},\n\nTu reporte de servicios fue cancelado y no se pagará. Si crees que es un error, habla con Leon o envía un nuevo reporte.\n(Your service report was cancelled and won't be paid. If you think this is a mistake, talk to Leon or submit a new report.)\n\n`],
           }[sub.status];
           const ok = await gmail(sub.email, msg[0], msg[1] + itemLines(sub).join("\n") + sum + "\n\nThe Art Spa Tulum");
-          mailed = ok ? `\n📧 Email sent to ${esc(sub.email)}` : "\n⚠️ Email not sent (check the Gmail app password in Netlify)";
+          mailed = ok ? `\n📧 Email sent to ${esc(sub.email)}` : "\n⚠️ Email not sent (try /emailtest)";
         }
-        await send(chat, subText(sub) + mailed, { reply_markup: subKeyboard(sub) });
+        await show(mailed);
         return new Response("ok");
       }
       if (["pyok", "pyed", "flpaid"].includes(action)) {
