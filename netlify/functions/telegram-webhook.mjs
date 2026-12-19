@@ -48,6 +48,31 @@ export default async (req) => {
       if (action === "mgok") { await send(chat, "⏳ Updating SimplyBook…"); await runBook(req, { step: "manage-confirm", id: key, chat }); return new Response("ok"); }
       if (action === "mgno") { await cstoreDel("mgreq-" + key); await send(chat, "👍 Kept as is, nothing changed."); return new Response("ok"); }
       if (action === "bkno") { await cstoreDel("bkreq-" + key); await send(chat, "👍 Cancelled, nothing was booked."); return new Response("ok"); }
+      if (action === "tmno") { await send(chat, "👍 Nothing changed."); return new Response("ok"); }
+      if (action === "tmpa" || action === "tmpy") {
+        const ps = pstore(); const subs = [];
+        const { blobs } = await ps.list({ prefix: "sub-" });
+        for (const b of blobs) { const x = await ps.get(b.key, { type: "json" }); if (x && x.name === key && !["paid", "cancelled"].includes(x.status)) subs.push(x); }
+        const tot = subs.reduce((t, x) => t + x.total, 0);
+        if (!subs.length) { await send(chat, `Nothing unpaid for ${esc(key)}.`); return new Response("ok"); }
+        if (action === "tmpa") {
+          await send(chat, `Mark <b>${subs.length}</b> report(s) for <b>${esc(key)}</b> as paid, total <b>${money(tot)}</b>?${subs[0].email ? " They'll get one email." : ""}`, { reply_markup: { inline_keyboard: [[{ text: "Yes, mark paid", callback_data: `tmpy:${key}` }, { text: "No", callback_data: "tmno:x" }]] } });
+          return new Response("ok");
+        }
+        const now = new Date().toISOString();
+        for (const x of subs) { x.status = "paid"; x.paid_at = now; await ps.setJSON("sub-" + x.id, x); }
+        let mailed = "";
+        const email = subs.find((x) => x.email)?.email;
+        if (email) {
+          const items = subs.flatMap((x) => x.items).sort((a, b) => a.date.localeCompare(b.date));
+          const list = items.map((i, n) => `${n + 1}. ${i.date} · ${i.service} · ${i.minutes} min · ${money(i.commission)}${i.tip ? " + tip " + money(i.tip) : ""}`).join("\n");
+          const c = subs.reduce((t, x) => t + x.commissions, 0), tp = subs.reduce((t, x) => t + x.tips, 0);
+          const ok = await gmail(email, `Pago realizado 💸 · ${money(tot)}`, `Hola ${key},\n\nTu pago fue realizado. ¡Gracias por tu trabajo!\n(Your payment has been made. Thank you for your work!)\n\n${list}\n\nComisiones / Commissions: ${money(c)}\nPropinas / Tips: ${money(tp)}\nTotal: ${money(tot)}\n\nThe Art Spa Tulum`);
+          mailed = ok ? `\n📧 Email sent to ${esc(email)}` : "\n⚠️ Email not sent (try /emailtest)";
+        }
+        await send(chat, `💸 <b>${esc(key)}</b> marked paid: ${subs.length} report(s), <b>${money(tot)}</b>${mailed}`);
+        return new Response("ok");
+      }
       if (["tmok", "tmpd", "tmpe", "tmed", "tmcx", "tmcy", "tmcn"].includes(action)) {
         const ps = pstore(); const sub = await ps.get("sub-" + key, { type: "json" });
         if (!sub) { await send(chat, "That submission isn't saved anymore."); return new Response("ok"); }
@@ -211,6 +236,29 @@ export default async (req) => {
       }
       if (c.last?.error && c.last.at) out += `\n\nLast problem before this test (${c.last.at.slice(0, 16).replace("T", " ")} UTC, to ${esc(c.last.to || "")}):\n<code>${esc(c.last.error)}</code>`;
       await send(chat, out);
+      return new Response("ok");
+    }
+    if (text.startsWith("/unpaid")) {
+      const ps = pstore(); const all = [];
+      const { blobs } = await ps.list({ prefix: "sub-" });
+      for (const b of blobs) { const x = await ps.get(b.key, { type: "json" }); if (x && !["paid", "cancelled"].includes(x.status)) all.push(x); }
+      if (!all.length) { await send(chat, "🎉 Nothing unpaid: every report is paid or cancelled."); return new Response("ok"); }
+      const by = {};
+      for (const x of all) (by[x.name] ||= []).push(x);
+      const names = Object.keys(by).sort();
+      let grand = 0, out = [`🧾 <b>Unpaid reports</b> · ${new Date().toLocaleDateString("en-GB", { timeZone: "America/Cancun", weekday: "short", day: "numeric", month: "short" })}`];
+      const kb = [];
+      for (const n of names) {
+        const subs = by[n].sort((a, b) => a.at.localeCompare(b.at));
+        const items = subs.flatMap((x) => x.items);
+        const c = subs.reduce((t, x) => t + x.commissions, 0), tp = subs.reduce((t, x) => t + x.tips, 0), tot = c + tp; grand += tot;
+        const dates = items.map((i) => i.date).sort();
+        const pend = subs.filter((x) => x.status !== "approved").length;
+        out.push(`\n<b>${esc(n)}</b> · <b>${money(tot)}</b>\n${items.length} service(s)${dates.length ? `, ${dates[0].slice(5)} → ${dates[dates.length - 1].slice(5)}` : ""} · ${subs.length} report(s)${pend ? ` · ⏳ ${pend} not approved yet` : " · ✅ all approved"}\nCommissions ${money(c)} + tips ${money(tp)}`);
+        kb.push([{ text: `💸 Paid: ${n} ${money(tot)}`, callback_data: `tmpa:${n}` }]);
+      }
+      out.push(`\n━━━━━━━━━━\n<b>Total to pay: ${money(grand)}</b>\n\nTap a name below when you've paid them. To see each report: <b>/payouts</b>`);
+      await send(chat, out.join("\n"), { reply_markup: { inline_keyboard: kb } });
       return new Response("ok");
     }
     if (text.startsWith("/payouts")) {
