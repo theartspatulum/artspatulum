@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es" translate="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><meta name="google" content="notranslate"><title>Concierge · The Art Spa Tulum</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+<style>
+body{background:#f4f1ec} .tm{max-width:760px;margin:0 auto;padding:22px 18px 80px;font-size:16px}
+.tm *{box-sizing:border-box} .tm h1{font-size:1.7rem;margin:.2em 0 .4em}
+.tm .top{display:flex;justify-content:space-between;align-items:center}
+.tm .lang button{border:1px solid #cfc7bc;background:#fff;padding:6px 12px;border-radius:20px;font-size:14px;cursor:pointer}
+.tm .lang button.on{background:#141312;color:#fff;border-color:#141312}
+.tm label{display:block;font-weight:600;margin:14px 0 6px;font-size:15px}
+.tm select,.tm input{display:block;width:100%;min-width:0;height:48px;padding:0 12px;border:1px solid #cfc7bc;border-radius:8px;font-size:16px;background:#fff;color:#141312;-webkit-appearance:none;appearance:none;margin:0}
+.tm select{background-image:linear-gradient(45deg,transparent 50%,#8a8178 50%),linear-gradient(135deg,#8a8178 50%,transparent 50%);background-position:calc(100% - 18px) 21px,calc(100% - 13px) 21px;background-size:5px 5px;background-repeat:no-repeat;padding-right:32px}
+.tm input[type=date]{text-align:left;line-height:48px;font-family:inherit} .tm input[type=date]::-webkit-date-and-time-value{text-align:left}
+.tm .row{background:#fff;border:1px solid #e2dbd1;border-radius:12px;padding:12px 14px 16px;margin:14px 0;position:relative}
+.tm .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:end} .tm .grid>div{min-width:0}
+.tm .commbox{height:48px;display:flex;align-items:center;padding:0 12px;border-radius:8px;background:#f4f1ec;font-size:17px;font-weight:700}
+.tm .del{position:absolute;top:6px;right:8px;border:0;background:none;font-size:1.4rem;color:#a33;cursor:pointer;width:36px;height:36px}
+.tm .btn2{width:100%;padding:14px;border-radius:10px;border:1px solid #b5ba86;background:#e4e7cf;font-size:16px;font-weight:600;cursor:pointer;margin-top:4px;color:#4b5025}
+.tm .tot{background:#141312;color:#f4f1ec;border-radius:12px;padding:16px 18px;margin:18px 0}
+.tm .tot div{display:flex;justify-content:space-between;padding:3px 0;font-size:1.05rem} .tm .tot .big{font-size:1.35rem;font-weight:700;border-top:1px solid #3a3633;margin-top:6px;padding-top:9px}
+.tm .send{width:100%;padding:15px;border:0;border-radius:10px;background:#8c6a43;color:#fff;font-size:17px;font-weight:600;cursor:pointer}
+.tm .msg{margin-top:14px;padding:12px;border-radius:8px} .tm .err{background:#fbe3e3;color:#7a1f1f} .tm .ok{background:#e4f3e4;color:#1f5a1f}
+.tm .hint{font-size:13px;color:#8a8178;margin-top:4px} .tm [hidden]{display:none!important}
+</style>
+<style>.tm h2{font-size:1.15rem;margin:26px 0 2px;padding-top:14px;border-top:1px solid #e2dbd1} .tm .sec{background:#fff;border:1px solid #e2dbd1;border-radius:12px;padding:6px 14px 16px;margin:12px 0}</style>
+</head><body><main class="tm">
+<div class="top"><p class="label" style="margin:0">The Art Spa Tulum</p><div class="lang"><button type="button" data-l="es" class="on">ES</button> <button type="button" data-l="en">EN</button></div></div>
+
+<h1 data-t="title"></h1><p data-t="intro"></p>
+<h2 data-t="secC"></h2><div class="sec">
+<label data-t="pname"></label><input id="pname" autocomplete="organization">
+<div class="grid"><div><label data-t="code"></label><input id="code" autocapitalize="characters" placeholder="AS-XXXX" style="text-transform:uppercase"></div>
+<div><label>PIN</label><input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••"></div></div>
+<div class="hint" data-t="remember"></div></div>
+<h2 data-t="secK"></h2><div id="form"><div class="sec">
+<label data-t="cname"></label><input id="cname" autocomplete="off">
+<label><span data-t="cemail"></span> <span data-t="optional" style="font-weight:400;color:#8a8178"></span></label><input id="cemail" type="email" autocomplete="off">
+<label data-t="cwa"></label><input id="cwa" type="tel" autocomplete="off" placeholder="+52 / +1 …">
+<label data-t="people"></label><select id="people"></select>
+<div class="grid"><div><label data-t="date"></label><input id="date" type="date"></div><div><label data-t="time"></label><select id="time"></select></div></div>
+</div>
+<button class="send" id="send" type="button" data-t="send"></button></div>
+<div id="msg"></div>
+</main><script>const T={es:{title:'Enviar cliente',intro:'Comparte los datos de tu cliente y nosotros lo contactamos para confirmar su reserva.',secC:'Concierge',pname:'Nombre (empresa o persona)',code:'Código',remember:'Este teléfono recordará tu nombre y código.',secK:'Cliente',cname:'Nombre completo del cliente',cemail:'Correo del cliente',optional:'(opcional)',cwa:'WhatsApp del cliente',people:'Número de personas',date:'Fecha deseada',time:'Hora deseada',send:'Enviar cliente',needCode:'Escribe tu código y PIN',needName:'Escribe el nombre del cliente',needWa:'Escribe el WhatsApp del cliente',needDate:'Elige fecha y hora',sending:'Enviando…',done:'✅ ¡Gracias! Recibimos a tu cliente. Lo contactaremos para confirmar.',another:'+ Enviar otro cliente'},
+en:{title:'Send a client',intro:"Share your client's details and we will contact them to confirm their booking.",secC:'Concierge',pname:'Name (business or person)',code:'Code',remember:'This phone will remember your name and code.',secK:'Client',cname:"Client's full name",cemail:"Client's email",optional:'(optional)',cwa:"Client's WhatsApp",people:'Number of people',date:'Desired date',time:'Desired time',send:'Send client',needCode:'Enter your code and PIN',needName:"Enter the client's name",needWa:"Enter the client's WhatsApp",needDate:'Pick a date and time',sending:'Sending…',done:'✅ Thank you! We received your client and will contact them to confirm.',another:'+ Send another client'}};
+setTimeout(()=>{
+  const $=s=>document.querySelector(s), today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Cancun'});
+  $('#people').innerHTML=Array.from({length:12},(_,i)=>`<option>${i+1}</option>`).join('')+'<option value="15">12+</option>';
+  const slots=[];for(let h=10;h<=19;h++)for(const m of ['00','30']){if(h===19&&m==='30')continue;slots.push(`${String(h).padStart(2,'0')}:${m}`)}
+  $('#time').innerHTML=slots.map(s=>`<option>${s}</option>`).join(''); $('#date').min=today; $('#date').value=today;
+  $('#pname').value=localStorage.getItem('cpName')||''; $('#code').value=localStorage.getItem('cpCode')||'';
+  $('#send').onclick=async()=>{
+    const v=id=>$('#'+id).value.trim(); const code=v('code').toUpperCase();
+    if(!code||!v('pin'))return say(t('needCode')); if(!v('cname'))return say(t('needName')); if(v('cwa').replace(/\D/g,'').length<8)return say(t('needWa')); if(!v('date')||!v('time'))return say(t('needDate'));
+    const b=$('#send'); b.disabled=true; say(t('sending'),true);
+    try{await post({action:'refer',code,pin:v('pin'),partnerName:v('pname'),client:{name:v('cname'),email:v('cemail'),whatsapp:v('cwa'),people:v('people'),date:v('date'),time:v('time')}});
+      localStorage.setItem('cpName',v('pname'));localStorage.setItem('cpCode',code);
+      ['cname','cemail','cwa'].forEach(i=>$('#'+i).value='');$('#people').value='1';
+      say(t('done')+`<br><br><a href="#" onclick="document.querySelector('#msg').innerHTML='';window.scrollTo(0,0);return false">${t('another')}</a>`,true)}
+    catch(e){say(e.message)}finally{b.disabled=false}}},0);
+
+let L=localStorage.getItem('tmLang')||'es'; const t=k=>T[L][k]; const $=s=>document.querySelector(s);
+function paint(){document.documentElement.lang=L;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
+  document.querySelectorAll('[data-ph]').forEach(e=>e.placeholder=t(e.dataset.ph));
+  document.querySelectorAll('.lang button').forEach(b=>b.classList.toggle('on',b.dataset.l===L));if(window.afterPaint)afterPaint()}
+document.querySelectorAll('.lang button').forEach(b=>b.onclick=()=>{L=b.dataset.l;localStorage.setItem('tmLang',L);paint()});
+function say(m,ok){$('#msg').innerHTML=`<div class="msg ${ok?'ok':'err'}">${m}</div>`}
+async function post(body){const r=await fetch('/.netlify/functions/partners',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Error');return j}
+paint();</script></body></html>

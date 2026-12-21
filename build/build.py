@@ -867,6 +867,91 @@ def build_team():
     write("/team/", TEAM_HTML)
     write("/team/thanks/", TEAM_THANKS)
 
+# ---------------------------------------------------------------- CONCIERGE (hidden partner pages)
+def _team_css():
+    return TEAM_HTML[TEAM_HTML.index("<style>"):TEAM_HTML.index("</style>") + 8]
+
+CONC_JS_COMMON = r"""
+let L=localStorage.getItem('tmLang')||'es'; const t=k=>T[L][k]; const $=s=>document.querySelector(s);
+function paint(){document.documentElement.lang=L;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
+  document.querySelectorAll('[data-ph]').forEach(e=>e.placeholder=t(e.dataset.ph));
+  document.querySelectorAll('.lang button').forEach(b=>b.classList.toggle('on',b.dataset.l===L));if(window.afterPaint)afterPaint()}
+document.querySelectorAll('.lang button').forEach(b=>b.onclick=()=>{L=b.dataset.l;localStorage.setItem('tmLang',L);paint()});
+function say(m,ok){$('#msg').innerHTML=`<div class="msg ${ok?'ok':'err'}">${m}</div>`}
+async function post(body){const r=await fetch('/.netlify/functions/partners',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Error');return j}
+"""
+
+def _conc_page(title, body, js):
+    return f"""<!doctype html>
+<html lang="es" translate="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><meta name="google" content="notranslate"><title>{title} · The Art Spa Tulum</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+{_team_css()}
+<style>.tm h2{{font-size:1.15rem;margin:26px 0 2px;padding-top:14px;border-top:1px solid #e2dbd1}} .tm .sec{{background:#fff;border:1px solid #e2dbd1;border-radius:12px;padding:6px 14px 16px;margin:12px 0}}</style>
+</head><body><main class="tm">
+<div class="top"><p class="label" style="margin:0">The Art Spa Tulum</p><div class="lang"><button type="button" data-l="es" class="on">ES</button> <button type="button" data-l="en">EN</button></div></div>
+{body}
+<div id="msg"></div>
+</main><script>{js}{CONC_JS_COMMON}paint();</script></body></html>"""
+
+CONC_REG = _conc_page("Concierge", """
+<h1 data-t="title"></h1><p data-t="intro"></p>
+<div id="form"><div class="sec">
+<label><span data-t="company"></span> <span data-t="optional" style="font-weight:400;color:#8a8178"></span></label><input id="company" autocomplete="organization">
+<label data-t="name"></label><input id="name" autocomplete="name">
+<label data-t="email"></label><input id="email" type="email" autocomplete="email" placeholder="nombre@gmail.com">
+<label data-t="wa"></label><input id="wa" type="tel" autocomplete="tel" placeholder="+52 984 000 0000">
+</div>
+<button class="send" id="send" type="button" data-t="send"></button></div>""",
+r"""const T={es:{title:'Registro de concierge',intro:'Regístrate para enviarnos clientes. Revisaremos tu solicitud y te enviaremos tu código y PIN por correo.',company:'Nombre de la empresa',optional:'(opcional)',name:'Tu nombre completo',email:'Correo electrónico',wa:'Número de WhatsApp',send:'Enviar registro',needName:'Escribe tu nombre',needEmail:'Escribe un correo válido',needWa:'Escribe tu WhatsApp',sending:'Enviando…',done:'✅ ¡Gracias! Recibimos tu registro. Cuando lo aprobemos, te enviaremos tu código y PIN por correo.'},
+en:{title:'Concierge registration',intro:'Register to send us clients. We will review your request and email you your code and PIN.',company:'Company name',optional:'(optional)',name:'Your full name',email:'Email',wa:'WhatsApp number',send:'Register',needName:'Enter your name',needEmail:'Enter a valid email',needWa:'Enter your WhatsApp number',sending:'Sending…',done:'✅ Thank you! We received your registration. Once approved, we will email you your code and PIN.'}};
+document.addEventListener('DOMContentLoaded',()=>{});
+setTimeout(()=>{document.querySelector('#send').onclick=async()=>{
+  const v=id=>document.querySelector('#'+id).value.trim();
+  if(!v('name'))return say(t('needName')); if(!/\S+@\S+\.\S+/.test(v('email')))return say(t('needEmail')); if(v('wa').replace(/\D/g,'').length<8)return say(t('needWa'));
+  const b=document.querySelector('#send'); b.disabled=true; say(t('sending'),true);
+  try{await post({action:'register',company:v('company'),name:v('name'),email:v('email'),whatsapp:v('wa'),lang:L});document.querySelector('#form').hidden=true;say(t('done'),true)}
+  catch(e){say(e.message)}finally{b.disabled=false}}},0);
+""")
+
+CONC_ENTRY = _conc_page("Concierge", """
+<h1 data-t="title"></h1><p data-t="intro"></p>
+<h2 data-t="secC"></h2><div class="sec">
+<label data-t="pname"></label><input id="pname" autocomplete="organization">
+<div class="grid"><div><label data-t="code"></label><input id="code" autocapitalize="characters" placeholder="AS-XXXX" style="text-transform:uppercase"></div>
+<div><label>PIN</label><input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••"></div></div>
+<div class="hint" data-t="remember"></div></div>
+<h2 data-t="secK"></h2><div id="form"><div class="sec">
+<label data-t="cname"></label><input id="cname" autocomplete="off">
+<label><span data-t="cemail"></span> <span data-t="optional" style="font-weight:400;color:#8a8178"></span></label><input id="cemail" type="email" autocomplete="off">
+<label data-t="cwa"></label><input id="cwa" type="tel" autocomplete="off" placeholder="+52 / +1 …">
+<label data-t="people"></label><select id="people"></select>
+<div class="grid"><div><label data-t="date"></label><input id="date" type="date"></div><div><label data-t="time"></label><select id="time"></select></div></div>
+</div>
+<button class="send" id="send" type="button" data-t="send"></button></div>""",
+r"""const T={es:{title:'Enviar cliente',intro:'Comparte los datos de tu cliente y nosotros lo contactamos para confirmar su reserva.',secC:'Concierge',pname:'Nombre (empresa o persona)',code:'Código',remember:'Este teléfono recordará tu nombre y código.',secK:'Cliente',cname:'Nombre completo del cliente',cemail:'Correo del cliente',optional:'(opcional)',cwa:'WhatsApp del cliente',people:'Número de personas',date:'Fecha deseada',time:'Hora deseada',send:'Enviar cliente',needCode:'Escribe tu código y PIN',needName:'Escribe el nombre del cliente',needWa:'Escribe el WhatsApp del cliente',needDate:'Elige fecha y hora',sending:'Enviando…',done:'✅ ¡Gracias! Recibimos a tu cliente. Lo contactaremos para confirmar.',another:'+ Enviar otro cliente'},
+en:{title:'Send a client',intro:"Share your client's details and we will contact them to confirm their booking.",secC:'Concierge',pname:'Name (business or person)',code:'Code',remember:'This phone will remember your name and code.',secK:'Client',cname:"Client's full name",cemail:"Client's email",optional:'(optional)',cwa:"Client's WhatsApp",people:'Number of people',date:'Desired date',time:'Desired time',send:'Send client',needCode:'Enter your code and PIN',needName:"Enter the client's name",needWa:"Enter the client's WhatsApp",needDate:'Pick a date and time',sending:'Sending…',done:'✅ Thank you! We received your client and will contact them to confirm.',another:'+ Send another client'}};
+setTimeout(()=>{
+  const $=s=>document.querySelector(s), today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Cancun'});
+  $('#people').innerHTML=Array.from({length:12},(_,i)=>`<option>${i+1}</option>`).join('')+'<option value="15">12+</option>';
+  const slots=[];for(let h=10;h<=19;h++)for(const m of ['00','30']){if(h===19&&m==='30')continue;slots.push(`${String(h).padStart(2,'0')}:${m}`)}
+  $('#time').innerHTML=slots.map(s=>`<option>${s}</option>`).join(''); $('#date').min=today; $('#date').value=today;
+  $('#pname').value=localStorage.getItem('cpName')||''; $('#code').value=localStorage.getItem('cpCode')||'';
+  $('#send').onclick=async()=>{
+    const v=id=>$('#'+id).value.trim(); const code=v('code').toUpperCase();
+    if(!code||!v('pin'))return say(t('needCode')); if(!v('cname'))return say(t('needName')); if(v('cwa').replace(/\D/g,'').length<8)return say(t('needWa')); if(!v('date')||!v('time'))return say(t('needDate'));
+    const b=$('#send'); b.disabled=true; say(t('sending'),true);
+    try{await post({action:'refer',code,pin:v('pin'),partnerName:v('pname'),client:{name:v('cname'),email:v('cemail'),whatsapp:v('cwa'),people:v('people'),date:v('date'),time:v('time')}});
+      localStorage.setItem('cpName',v('pname'));localStorage.setItem('cpCode',code);
+      ['cname','cemail','cwa'].forEach(i=>$('#'+i).value='');$('#people').value='1';
+      say(t('done')+`<br><br><a href="#" onclick="document.querySelector('#msg').innerHTML='';window.scrollTo(0,0);return false">${t('another')}</a>`,true)}
+    catch(e){say(e.message)}finally{b.disabled=false}}},0);
+""")
+
+def build_concierge():
+    write("/conciergereg/", CONC_REG)
+    write("/concierge/", CONC_ENTRY)
+
 # ---------------------------------------------------------------- 404, sitemap, robots, llms
 def build_404():
     body = """<section class="page-head narrow center"><p class="label">404</p><h1>This wall is empty.</h1><p class="lede">The page you were looking for isn’t on view. / Esta página no está en exhibición.</p>
@@ -896,6 +981,8 @@ User-agent: *
 Allow: /
 Disallow: /404.html
 Disallow: /team/
+Disallow: /concierge/
+Disallow: /conciergereg/
 
 # AI assistants and answer engines are welcome (GEO)
 User-agent: GPTBot
@@ -949,7 +1036,7 @@ if __name__ == "__main__":
         build_home(lang); build_treatments(lang); build_thera(lang); build_lymph(lang); build_space(lang); build_book(lang); build_faq(lang); build_contact(lang)
         for c in CAT.values(): build_cat(c, lang)
         for s in SERVICES: build_svc(s, lang)
-    build_404(); build_team()
+    build_404(); build_team(); build_concierge()
     ru_n, ru_missing = i18n.build('ru'); i18n.finalize_all()
     print(f'russian pages: {ru_n}, untranslated strings: {ru_missing}')
     n = build_sitemap(); build_robots(); build_llms()

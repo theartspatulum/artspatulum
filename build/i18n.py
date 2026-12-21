@@ -13,7 +13,7 @@ import glob, html, json, os, re
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.join(os.path.dirname(ROOT), "site")
 D = "https://www.theartspatulum.mx"
-SKIP_PREFIX = ("/es/", "/ru/", "/assets/", "/.netlify/", "/team/", "/favicon", "/sitemap", "/llms", "/robots", "/apple-touch", "/404")
+SKIP_PREFIX = ("/es/", "/ru/", "/assets/", "/.netlify/", "/team/", "/concierge/", "/conciergereg/", "/favicon", "/sitemap", "/llms", "/robots", "/apple-touch", "/404")
 NUM = re.compile(r"\d[\d,.]*")
 
 def norm(text):

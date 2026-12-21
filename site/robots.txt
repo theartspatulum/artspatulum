@@ -3,6 +3,8 @@ User-agent: *
 Allow: /
 Disallow: /404.html
 Disallow: /team/
+Disallow: /concierge/
+Disallow: /conciergereg/
 
 # AI assistants and answer engines are welcome (GEO)
 User-agent: GPTBot

@@ -14,6 +14,7 @@ async function runExpense(req, payload) {
   await fetch(base + "/.netlify/functions/expense-background", { method: "POST", body: JSON.stringify({ ...payload, key: webhookSecret() }) });
 }
 import { pstore, computeDay, dayText, dayKeyboard, tulumDate, owed, isRebeca, money, REBECA_WEEKLY_BASE, FREELANCERS } from "../lib/payroll.mjs";
+import { cpstore, newCode, newPin, partnerPinHash, partnerLabel } from "./partners.mjs";
 import { pinHash, TEAM, gmail, mailCheck, totalsText, subText, subKeyboard, recalc, itemLines, STATUS, postReport, refreshReport } from "./team.mjs";
 
 // Hand work to the background concierge (it may take up to ~30 seconds).
@@ -71,6 +72,26 @@ export default async (req) => {
           mailed = ok ? `\n📧 Email sent to ${esc(email)}` : "\n⚠️ Email not sent (try /emailtest)";
         }
         await send(chat, `💸 <b>${esc(key)}</b> marked paid: ${subs.length} report(s), <b>${money(tot)}</b>${mailed}`);
+        return new Response("ok");
+      }
+      if (action === "cpok" || action === "cpno") {
+        const cs = cpstore(); const p = await cs.get("p-" + key, { type: "json" });
+        if (!p) { await send(chat, "That registration isn't saved anymore."); return new Response("ok"); }
+        if (p.status !== "pending") { await send(chat, `Already ${p.status}: ${esc(partnerLabel(p))}${p.code ? " · " + p.code : ""}`); return new Response("ok"); }
+        if (action === "cpno") {
+          p.status = "declined"; await cs.setJSON("p-" + key, p);
+          await tg("editMessageReplyMarkup", { chat_id: chat, message_id: q.message.message_id, reply_markup: { inline_keyboard: [[{ text: "✖️ Declined", callback_data: "tmx:x" }]] } });
+          return new Response("ok");
+        }
+        const code = await newCode(), pin = newPin();
+        Object.assign(p, { status: "active", code, pin: partnerPinHash(code, pin), approved_at: new Date().toISOString() });
+        await cs.setJSON("p-" + key, p); await cs.set("code-" + code, key);
+        await tg("editMessageReplyMarkup", { chat_id: chat, message_id: q.message.message_id, reply_markup: { inline_keyboard: [[{ text: `☑️ Approved · ${code}`, callback_data: "tmx:x" }]] } });
+        const en = p.lang === "en";
+        const ok = await gmail(p.email, en ? "Your concierge access · The Art Spa Tulum" : "Tu acceso de concierge · The Art Spa Tulum",
+          (en ? `Hi ${p.name},\n\nWelcome! Your concierge account is approved.\n\nCode: ${code}\nPIN: ${pin}\n\nSend us clients here: https://www.theartspatulum.mx/concierge/\nKeep your PIN private.`
+              : `Hola ${p.name},\n\n¡Bienvenido! Tu cuenta de concierge fue aprobada.\n\nCódigo: ${code}\nPIN: ${pin}\n\nEnvíanos clientes aquí: https://www.theartspatulum.mx/concierge/\nNo compartas tu PIN.`) + "\n\nThe Art Spa Tulum");
+        await send(chat, `✅ <b>${esc(partnerLabel(p))}</b> approved\n\nCode: <code>${code}</code>\nPIN: <code>${pin}</code>\n\n${ok ? `📧 Code and PIN emailed to ${esc(p.email)}` : `⚠️ Email not sent. Send them the code, PIN and link yourself: theartspatulum.mx/concierge/`}\n📱 ${esc(p.whatsapp)}\n\n<i>The PIN is shown only now. Lost it? /partnerpin ${code}</i>`);
         return new Response("ok");
       }
       if (action === "tmx") return new Response("ok");   // already-done button: nothing to do
@@ -250,6 +271,25 @@ export default async (req) => {
       }
       if (c.last?.error && c.last.at) out += `\n\nLast problem before this test (${c.last.at.slice(0, 16).replace("T", " ")} UTC, to ${esc(c.last.to || "")}):\n<code>${esc(c.last.error)}</code>`;
       await send(chat, out);
+      return new Response("ok");
+    }
+    if (text.startsWith("/partners")) {
+      const cs = cpstore(); const { blobs } = await cs.list({ prefix: "p-" }); const all = [];
+      for (const b of blobs) { const x = await cs.get(b.key, { type: "json" }); if (x) all.push(x); }
+      const icon = { active: "🟢", pending: "⏳", declined: "✖️", off: "⛔" };
+      const list = all.sort((a, b) => a.at.localeCompare(b.at)).map((x) => `${icon[x.status] || ""} <b>${esc(partnerLabel(x))}</b>${x.code ? ` · <code>${x.code}</code>` : ""} · ${x.referrals || 0} client(s)\n    📱 ${esc(x.whatsapp)} · ${esc(x.email)}`);
+      await send(chat, list.length ? `🤝 <b>Concierge partners</b>\n\n${list.join("\n")}\n\nNew PIN: <b>/partnerpin AS-XXXX</b>\nSwitch off: <b>/partneroff AS-XXXX</b>\nRegistration page: theartspatulum.mx/conciergereg/` : "No concierge partners yet. Registration page: theartspatulum.mx/conciergereg/");
+      return new Response("ok");
+    }
+    if (text.startsWith("/partnerpin") || text.startsWith("/partneroff") || text.startsWith("/partneron")) {
+      const code = String(text.split(/\s+/)[1] || "").toUpperCase();
+      const cs = cpstore(); const id = await cs.get("code-" + code); const p = id && (await cs.get("p-" + id, { type: "json" }));
+      if (!p) { await send(chat, "Code not found. See /partners"); return new Response("ok"); }
+      if (text.startsWith("/partneroff")) { p.status = "off"; await cs.setJSON("p-" + id, p); await send(chat, `⛔ ${esc(partnerLabel(p))} (${code}) switched off. Their code no longer works. Turn back on: /partneron ${code}`); return new Response("ok"); }
+      if (text.startsWith("/partneron")) { p.status = "active"; await cs.setJSON("p-" + id, p); await send(chat, `🟢 ${esc(partnerLabel(p))} (${code}) is active again.`); return new Response("ok"); }
+      const pin = newPin(); p.pin = partnerPinHash(code, pin); await cs.setJSON("p-" + id, p);
+      const ok = await gmail(p.email, p.lang === "en" ? "Your new PIN · The Art Spa Tulum" : "Tu nuevo PIN · The Art Spa Tulum", `${p.lang === "en" ? "Hi" : "Hola"} ${p.name},\n\n${p.lang === "en" ? "Your new PIN" : "Tu nuevo PIN"}: ${pin}\n${p.lang === "en" ? "Code" : "Código"}: ${code}\n\nhttps://www.theartspatulum.mx/concierge/\n\nThe Art Spa Tulum`);
+      await send(chat, `🔐 New PIN for ${esc(partnerLabel(p))} (${code}): <code>${pin}</code>\n${ok ? "📧 Emailed to them." : "⚠️ Email not sent, send it yourself."} The old PIN stops working.`);
       return new Response("ok");
     }
     if (text.startsWith("/unpaid")) {
