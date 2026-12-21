@@ -788,15 +788,16 @@ body{background:#f4f1ec} .tm{max-width:760px;margin:0 auto;padding:22px 18px 80p
 <div id="pinBox"><label data-t="pin"></label><input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="••••"></div>
 <div id="emailBox" hidden><label data-t="email"></label>
 <input id="email" type="email" autocomplete="email" placeholder="nombre@gmail.com"><div class="hint" data-t="emailHint"></div></div>
+<div id="salBox" hidden><label data-t="salary"></label><input id="salary" type="number" min="0" step="50" inputmode="numeric" placeholder="2000"><div class="hint" data-t="salHint"></div></div>
 <div id="rows"></div>
 <button class="btn2" id="add" type="button" data-t="add"></button>
-<div class="tot"><div><span data-t="comms"></span><span id="tc">$0</span></div><div><span data-t="tips"></span><span id="tt">$0</span></div><div class="big"><span>Total</span><span id="tg">$0</span></div></div>
+<div class="tot"><div id="tsRow" hidden><span data-t="salary"></span><span id="ts">$0</span></div><div><span data-t="comms"></span><span id="tc">$0</span></div><div><span data-t="tips"></span><span id="tt">$0</span></div><div class="big"><span>Total</span><span id="tg">$0</span></div></div>
 <button class="send" id="send" type="button" data-t="send"></button>
 <div id="msg"></div>
 </main>
 <script>
-const T={es:{title:'Registro de servicios',intro:'Inicia sesión y envía los servicios completados. La comisión se calcula sola.',who:'Selecciona terapeuta',first:'Tu nombre (solo nombre)',pin:'Ingresa tu PIN',email:'Tu correo',optional:'(opcional)',emailHint:'Te enviamos una copia del reporte.',add:'+ Agregar servicio',comms:'Comisiones',tips:'Propinas',send:'Enviar',treat:'Selecciona tratamiento',date:'Fecha',len:'Duración',comm:'Comisión',tip:'Propina (MXN)',other:'Otra persona',pickName:'Elige el nombre de terapeuta',needFirst:'Escribe tu nombre',needEmail:'Escribe tu correo',needSvc:'Agrega al menos un servicio',sending:'Enviando…',sent:'¡Enviado!',services:'servicio(s)',load:'No se pudo cargar. Recarga la página.'},
-en:{title:'Service log',intro:'Log in and submit completed services. The commission fills in automatically.',who:'Select Therapist',first:'Your first name',pin:'Enter PIN',email:'Your email',optional:'(optional)',emailHint:'We\'ll email you a copy of the report.',add:'+ Add service',comms:'Commissions',tips:'Tips',send:'Submit',treat:'Select Treatment',date:'Date',len:'Duration',comm:'Commission',tip:'Tip (MXN)',other:'Other',pickName:'Pick the therapist name',needFirst:'Enter your first name',needEmail:'Enter your email',needSvc:'Add at least one service',sending:'Sending…',sent:'Sent!',services:'service(s)',load:'Could not load. Please reload.'}};
+const T={es:{title:'Registro de servicios',intro:'Inicia sesión y envía los servicios completados. La comisión se calcula sola.',who:'Selecciona terapeuta',first:'Tu nombre (solo nombre)',pin:'Ingresa tu PIN',email:'Tu correo',optional:'(opcional)',emailHint:'Te enviamos una copia del reporte.',add:'+ Agregar servicio',comms:'Comisiones',tips:'Propinas',send:'Enviar',treat:'Selecciona tratamiento',date:'Fecha',len:'Duración',comm:'Comisión',tip:'Propina (MXN)',other:'Otra persona',pickName:'Elige el nombre de terapeuta',needFirst:'Escribe tu nombre',needEmail:'Escribe tu correo',needSvc:'Agrega al menos un servicio',salary:'Salario',salHint:'Solo Rebeca: escribe tu salario de este periodo.',sending:'Enviando…',sent:'¡Enviado!',services:'servicio(s)',load:'No se pudo cargar. Recarga la página.'},
+en:{title:'Service log',intro:'Log in and submit completed services. The commission fills in automatically.',who:'Select Therapist',first:'Your first name',pin:'Enter PIN',email:'Your email',optional:'(optional)',emailHint:'We\'ll email you a copy of the report.',add:'+ Add service',comms:'Commissions',tips:'Tips',send:'Submit',treat:'Select Treatment',date:'Date',len:'Duration',comm:'Commission',tip:'Tip (MXN)',other:'Other',pickName:'Pick the therapist name',needFirst:'Enter your first name',needEmail:'Enter your email',needSvc:'Add at least one service',salary:'Salary',salHint:'Rebeca only: enter your salary for this period.',sending:'Sending…',sent:'Sent!',services:'service(s)',load:'Could not load. Please reload.'}};
 let L=localStorage.getItem('tmLang')||'es'; const t=k=>T[L][k];
 const $=s=>document.querySelector(s), fmt=n=>'$'+Number(n||0).toLocaleString('en-US');
 const today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Cancun'});
@@ -828,10 +829,12 @@ function rows(){return [...document.querySelectorAll('.row')].map(r=>{
   const s=CAT.services.find(x=>x.id==r.querySelector('.svc').value); const m=Number(r.querySelector('.min').value); const rr=rates(s);
   return {el:r,service_id:s&&rr&&s.id,minutes:m,date:r.querySelector('.date').value,tip:Number(r.querySelector('.tip').value)||0,commission:rr&&rr[m]!=null?rr[m]:0}})}
 function calc(){let c=0,tp=0;for(const x of rows()){x.el.querySelector('.c').textContent=fmt(x.commission);c+=x.commission;tp+=x.tip}
-  $('#tc').textContent=fmt(c);$('#tt').textContent=fmt(tp);$('#tg').textContent=fmt(c+tp)}
+  const sal=isReb()?(Number($('#salary').value)||0):0;$('#salBox').hidden=!isReb();$('#tsRow').hidden=!isReb();$('#ts').textContent=fmt(sal);
+  $('#tc').textContent=fmt(c);$('#tt').textContent=fmt(tp);$('#tg').textContent=fmt(c+tp+sal)}
 function say(m,ok){$('#msg').innerHTML=`<div class="msg ${ok?'ok':'err'}">${m}</div>`}
 document.querySelectorAll('.lang button').forEach(b=>b.onclick=()=>{L=b.dataset.l;localStorage.setItem('tmLang',L);paint()});
 $('#add').onclick=addRow;
+$('#salary').oninput=calc;
 $('#who').onchange=()=>{const o=isOther();$('#otherBox').hidden=!o;$('#pinBox').hidden=o;$('#emailBox').hidden=!o;
   for(const r of document.querySelectorAll('.row')){const sel=r.querySelector('.svc'),v=sel.value,mv=r.querySelector('.min').value;sel.innerHTML=svcOpts();sel.value=v;
     r.querySelector('.min').innerHTML=sel.value?opts(CAT.services.find(x=>x.id==sel.value)):'';r.querySelector('.min').value=mv}calc()};
@@ -841,14 +844,14 @@ $('#send').onclick=async()=>{
   if(!$('#who').value) return say(t('pickName'));
   if(isOther()&&!$('#first').value.trim()) return say(t('needFirst'));
   if(isOther()&&!/\S+@\S+\.\S+/.test($('#email').value)) return say(t('needEmail'));
-  if(!items.length) return say(t('needSvc'));
+  if(!items.length&&!(isReb()&&Number($('#salary').value)>0)) return say(t('needSvc'));
   $('#send').disabled=true; say(t('sending'),true);
   try{const r=await fetch('/.netlify/functions/team',{method:'POST',headers:{'content-type':'application/json'},
-      body:JSON.stringify({name:isOther()?'Other':$('#who').value,first:$('#first').value.trim(),email:$('#email').value.trim(),pin:$('#pin').value,lang:L,items})});
+      body:JSON.stringify({name:isOther()?'Other':$('#who').value,first:$('#first').value.trim(),email:$('#email').value.trim(),pin:$('#pin').value,salary:isReb()?Number($('#salary').value)||0:0,lang:L,items})});
     const j=await r.json(); if(!r.ok) throw new Error(j.error||'Error');
     if($('#email').value) localStorage.setItem('tmEmail',$('#email').value.trim());
     say(`✅ ${t('sent')} ${j.items.length} ${t('services')} · Total: <b>${fmt(j.total)}</b> (${t('comms')} ${fmt(j.commissions)} + ${t('tips')} ${fmt(j.tips)})`,true);
-    $('#rows').innerHTML='';addRow();
+    $('#rows').innerHTML='';$('#salary').value='';addRow();
   }catch(e){say(e.message)} finally{$('#send').disabled=false}
 };
 fetch('/.netlify/functions/team').then(r=>r.json()).then(j=>{CAT=j;paint();addRow()}).catch(()=>{paint();say(t('load'))});

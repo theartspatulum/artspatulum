@@ -15,12 +15,13 @@ export function recalc(sub) {
   sub.items.sort((a, b) => a.date.localeCompare(b.date));
   sub.commissions = sub.items.reduce((t, i) => t + (Number(i.commission) || 0), 0);
   sub.tips = sub.items.reduce((t, i) => t + (Number(i.tip) || 0), 0);
-  sub.total = sub.commissions + sub.tips;
+  sub.total = sub.commissions + sub.tips + (Number(sub.salary) || 0);
   return sub;
 }
+export const totalsText = (sub) => `\n\n${sub.salary ? `Salario / Salary: ${money(sub.salary)}\n` : ""}Comisiones / Commissions: ${money(sub.commissions)}\nPropinas / Tips: ${money(sub.tips)}\nTotal: ${money(sub.total)}`;
 export const itemLines = (sub) => sub.items.map((i, n) => `${n + 1}. ${i.date} · ${i.service} · ${i.minutes} min · ${money(i.commission)}${i.tip ? ` + tip ${money(i.tip)}` : ""}`);
 export function subText(sub) {
-  return `${STATUS[sub.status] || sub.status} · 🧾 <b>${esc(sub.name)}</b>${sub.other ? " (Other, no PIN)" : ""}${sub.email ? " · " + esc(sub.email) : ""}${sub.edited ? " · ✏️ edited" : ""}\n\n${esc(itemLines(sub).join("\n") || "(no services)")}\n\nCommissions: <b>${money(sub.commissions)}</b>\nTips: <b>${money(sub.tips)}</b>\n<b>Total to pay: ${money(sub.total)}</b>\n#${sub.id}`;
+  return `${STATUS[sub.status] || sub.status} · 🧾 <b>${esc(sub.name)}</b>${sub.other ? " (Other, no PIN)" : ""}${sub.email ? " · " + esc(sub.email) : ""}${sub.edited ? " · ✏️ edited" : ""}\n\n${esc(itemLines(sub).join("\n") || "(no services)")}\n\n${sub.salary ? `Salary: <b>${money(sub.salary)}</b>\n` : ""}Commissions: <b>${money(sub.commissions)}</b>\nTips: <b>${money(sub.tips)}</b>\n<b>Total to pay: ${money(sub.total)}</b>\n#${sub.id}`;
 }
 export function subKeyboard(sub) {
   // Done steps show as ☑️ and do nothing when tapped ("tmx"); Edit reopens the report.
@@ -146,25 +147,26 @@ export default async (req) => {
     const tip = Math.max(0, Math.min(100000, Math.round(Number(it.tip) || 0)));
     items.push({ date, service: s.name, minutes, commission: rates[minutes], tip });
   }
-  if (!items.length) return json({ error: "Agrega al menos un servicio válido / Add at least one valid service" }, 400);
+  if (!items.length && !(isRebecaName(name) && Number(d.salary) > 0)) return json({ error: "Agrega al menos un servicio válido / Add at least one valid service" }, 400);
   items.sort((a, b) => a.date.localeCompare(b.date));
 
+  const salary = isRebecaName(name) ? Math.max(0, Math.min(100000, Math.round(Number(d.salary) || 0))) : 0;
   const commissions = items.reduce((t, i) => t + i.commission, 0);
   const tips = items.reduce((t, i) => t + i.tip, 0);
   const id = Date.now().toString(36);
   const savedEmail = other ? "" : (await ps.get("email-" + name)) || "";
-  const sub = { id, lang: d.lang === "en" ? "en" : "es", name, other, email: savedEmail || (validEmail ? email : ""), items, commissions, tips, total: commissions + tips, at: new Date().toISOString(), status: "pending" };
+  const sub = { id, lang: d.lang === "en" ? "en" : "es", name, other, email: savedEmail || (validEmail ? email : ""), items, commissions, tips, salary, total: commissions + tips + salary, at: new Date().toISOString(), status: "pending" };
   await ps.setJSON("sub-" + id, sub);
 
   const lines = items.map((i, n) => `${n + 1}. ${i.date} · ${i.service} · ${i.minutes} min · ${money(i.commission)}${i.tip ? ` + tip ${money(i.tip)}` : ""}`);
   const owner = await getChat();
   if (owner) await postReport(owner, sub);
-  const totals = `\n\nCommissions / Comisiones: ${money(commissions)}\nTips / Propinas: ${money(tips)}\nTotal: ${money(sub.total)}`;
+  const totals = totalsText(sub);
   const ownerMail = process.env.GMAIL_USER;
   const sentOwner = await gmail(ownerMail, `Service log: ${name} · ${money(sub.total)}`, `${name}${other ? " (Other)" : ""}${sub.email ? " <" + sub.email + ">" : ""} submitted:\n\n${lines.join("\n")}${totals}\n\nRef #${id}`);
   if (!sentOwner) await emailCopy(process.env.URL || new URL(req.url).origin, sub, lines.join("\n") + totals);
   if (sub.email) await gmail(sub.email, d.lang === "en" ? `Your service report · ${money(sub.total)}` : `Tu reporte de servicios · ${money(sub.total)}`,
     (d.lang === "en" ? `Hi ${name},\n\nThis is the report you submitted to The Art Spa Tulum:\n\n` : `Hola ${name},\n\nEste es el reporte que enviaste a The Art Spa Tulum:\n\n`) + lines.join("\n") + totals + `\n\nRef #${id}`);
 
-  return json({ ok: true, id, items, commissions, tips, total: sub.total });
+  return json({ ok: true, id, items, commissions, tips, salary, total: sub.total });
 };

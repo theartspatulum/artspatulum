@@ -14,7 +14,7 @@ async function runExpense(req, payload) {
   await fetch(base + "/.netlify/functions/expense-background", { method: "POST", body: JSON.stringify({ ...payload, key: webhookSecret() }) });
 }
 import { pstore, computeDay, dayText, dayKeyboard, tulumDate, owed, isRebeca, money, REBECA_WEEKLY_BASE, FREELANCERS } from "../lib/payroll.mjs";
-import { pinHash, TEAM, gmail, mailCheck, subText, subKeyboard, recalc, itemLines, STATUS, postReport, refreshReport } from "./team.mjs";
+import { pinHash, TEAM, gmail, mailCheck, totalsText, subText, subKeyboard, recalc, itemLines, STATUS, postReport, refreshReport } from "./team.mjs";
 
 // Hand work to the background concierge (it may take up to ~30 seconds).
 async function runConcierge(req, payload) {
@@ -66,8 +66,8 @@ export default async (req) => {
         if (email) {
           const items = subs.flatMap((x) => x.items).sort((a, b) => a.date.localeCompare(b.date));
           const list = items.map((i, n) => `${n + 1}. ${i.date} · ${i.service} · ${i.minutes} min · ${money(i.commission)}${i.tip ? " + tip " + money(i.tip) : ""}`).join("\n");
-          const c = subs.reduce((t, x) => t + x.commissions, 0), tp = subs.reduce((t, x) => t + x.tips, 0);
-          const ok = await gmail(email, `Pago realizado 💸 · ${money(tot)}`, `Hola ${key},\n\nTu pago fue realizado. ¡Gracias por tu trabajo!\n(Your payment has been made. Thank you for your work!)\n\n${list}\n\nComisiones / Commissions: ${money(c)}\nPropinas / Tips: ${money(tp)}\nTotal: ${money(tot)}\n\nThe Art Spa Tulum`);
+          const c = subs.reduce((t, x) => t + x.commissions, 0), tp = subs.reduce((t, x) => t + x.tips, 0), sl = subs.reduce((t, x) => t + (x.salary || 0), 0);
+          const ok = await gmail(email, `Pago realizado 💸 · ${money(tot)}`, `Hola ${key},\n\nTu pago fue realizado. ¡Gracias por tu trabajo!\n(Your payment has been made. Thank you for your work!)\n\n${list}${totalsText({ salary: sl, commissions: c, tips: tp, total: tot })}\n\nThe Art Spa Tulum`);
           mailed = ok ? `\n📧 Email sent to ${esc(email)}` : "\n⚠️ Email not sent (try /emailtest)";
         }
         await send(chat, `💸 <b>${esc(key)}</b> marked paid: ${subs.length} report(s), <b>${money(tot)}</b>${mailed}`);
@@ -92,14 +92,14 @@ export default async (req) => {
           await ps.set("tm-edit", key);
           await show("\n\n✏️ <i>Editing… instructions below</i>");
           await refreshReport(sub, mid);
-          await send(chat, `✏️ <b>Editing ${esc(sub.name)}'s report.</b> Send one change per message:\n<b>2 600</b> – line 2 commission $600\n<b>2 tip 150</b> – line 2 tip $150\n<b>2 date 12/12</b> – change line 2 date\n<b>del 2</b> – remove line 2\n<b>add 12/12 Deep Tissue 90 700 100</b> – add a line (date, service, minutes, commission, tip)\n<b>done</b> – finish`);
+          await send(chat, `✏️ <b>Editing ${esc(sub.name)}'s report.</b> Send one change per message:\n<b>2 600</b> – line 2 commission $600\n<b>2 tip 150</b> – line 2 tip $150\n<b>2 date 12/12</b> – change line 2 date\n<b>del 2</b> – remove line 2\n<b>add 12/12 Deep Tissue 90 700 100</b> – add a line (date, service, minutes, commission, tip)\n<b>salary 2000</b> – change the salary (Rebeca)\n<b>done</b> – finish`);
           return new Response("ok");
         }
         sub.status = { tmok: "approved", tmpd: "paid", tmpe: "pending", tmcy: "cancelled" }[action]; sub[sub.status + "_at"] = new Date().toISOString();
         await ps.setJSON("sub-" + key, sub);
         let mailed = "";
         if (sub.email && ["approved", "paid", "cancelled"].includes(sub.status)) {
-          const sum = `\n\nComisiones / Commissions: ${money(sub.commissions)}\nPropinas / Tips: ${money(sub.tips)}\nTotal: ${money(sub.total)}\n\nRef #${sub.id}`;
+          const sum = totalsText(sub) + `\n\nRef #${sub.id}`;
           const edited = sub.edited ? "Nota: Leon ajustó tu reporte; este es el reporte final.\n(Note: your report was adjusted; this is the final version.)\n\n" : "";
           const msg = {
             approved: [`Reporte aprobado ✅ · ${money(sub.total)}`, `Hola ${sub.name},\n\nTu reporte de servicios fue aprobado y está listo para pago.\n(Your service report was approved and is ready to be paid.)\n\n${edited}`],
@@ -179,7 +179,8 @@ export default async (req) => {
       const year = new Date().getFullYear();
       const toDate = (x) => { if (/^\d{4}-\d{2}-\d{2}$/.test(x)) return x; const m = x.match(/^(\d{1,2})[/.-](\d{1,2})$/); return m ? `${year}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : null; };
       let m, ok = true;
-      if ((m = text.match(/^del(?:ete)?\s+(\d+)$/i))) ok = !!sub.items.splice(Number(m[1]) - 1, 1).length;
+      if ((m = text.match(/^salary\s+(\d+)$/i))) sub.salary = Number(m[1]);
+      else if ((m = text.match(/^del(?:ete)?\s+(\d+)$/i))) ok = !!sub.items.splice(Number(m[1]) - 1, 1).length;
       else if ((m = text.match(/^add\s+(\S+)\s+(.+?)\s+(\d+)\s+(\d+)(?:\s+(\d+))?$/i)) && toDate(m[1])) sub.items.push({ date: toDate(m[1]), service: m[2], minutes: Number(m[3]), commission: Number(m[4]), tip: Number(m[5] || 0), note: "added by Leon" });
       else if ((m = text.match(/^(\d+)\s+tip\s+(\d+)$/i))) { const l = sub.items[Number(m[1]) - 1]; if (l) l.tip = Number(m[2]); else ok = false; }
       else if ((m = text.match(/^(\d+)\s+date\s+(\S+)$/i))) { const l = sub.items[Number(m[1]) - 1]; const dt = toDate(m[2]); if (l && dt) l.date = dt; else ok = false; }
@@ -264,10 +265,10 @@ export default async (req) => {
       for (const n of names) {
         const subs = by[n].sort((a, b) => a.at.localeCompare(b.at));
         const items = subs.flatMap((x) => x.items);
-        const c = subs.reduce((t, x) => t + x.commissions, 0), tp = subs.reduce((t, x) => t + x.tips, 0), tot = c + tp; grand += tot;
+        const c = subs.reduce((t, x) => t + x.commissions, 0), tp = subs.reduce((t, x) => t + x.tips, 0), sl = subs.reduce((t, x) => t + (x.salary || 0), 0), tot = c + tp + sl; grand += tot;
         const dates = items.map((i) => i.date).sort();
         const pend = subs.filter((x) => x.status !== "approved").length;
-        out.push(`\n<b>${esc(n)}</b> · <b>${money(tot)}</b>\n${items.length} service(s)${dates.length ? `, ${dates[0].slice(5)} → ${dates[dates.length - 1].slice(5)}` : ""} · ${subs.length} report(s)${pend ? ` · ⏳ ${pend} not approved yet` : " · ✅ all approved"}\nCommissions ${money(c)} + tips ${money(tp)}`);
+        out.push(`\n<b>${esc(n)}</b> · <b>${money(tot)}</b>\n${items.length} service(s)${dates.length ? `, ${dates[0].slice(5)} → ${dates[dates.length - 1].slice(5)}` : ""} · ${subs.length} report(s)${pend ? ` · ⏳ ${pend} not approved yet` : " · ✅ all approved"}\n${sl ? `Salary ${money(sl)} + ` : ""}Commissions ${money(c)} + tips ${money(tp)}`);
         kb.push([{ text: `💸 Paid: ${n} ${money(tot)}`, callback_data: `tmpa:${n}` }]);
       }
       out.push(`\n━━━━━━━━━━\n<b>Total to pay: ${money(grand)}</b>\n\nTap a name below when you've paid them. To see each report: <b>/payouts</b>`);
