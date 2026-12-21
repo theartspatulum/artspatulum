@@ -14,7 +14,7 @@ async function runExpense(req, payload) {
   await fetch(base + "/.netlify/functions/expense-background", { method: "POST", body: JSON.stringify({ ...payload, key: webhookSecret() }) });
 }
 import { pstore, computeDay, dayText, dayKeyboard, tulumDate, owed, isRebeca, money, REBECA_WEEKLY_BASE, FREELANCERS } from "../lib/payroll.mjs";
-import { pinHash, TEAM, gmail, mailCheck, subText, subKeyboard, recalc, itemLines, STATUS } from "./team.mjs";
+import { pinHash, TEAM, gmail, mailCheck, subText, subKeyboard, recalc, itemLines, STATUS, postReport, refreshReport } from "./team.mjs";
 
 // Hand work to the background concierge (it may take up to ~30 seconds).
 async function runConcierge(req, payload) {
@@ -60,7 +60,7 @@ export default async (req) => {
           return new Response("ok");
         }
         const now = new Date().toISOString();
-        for (const x of subs) { x.status = "paid"; x.paid_at = now; await ps.setJSON("sub-" + x.id, x); }
+        for (const x of subs) { x.status = "paid"; x.paid_at = now; await ps.setJSON("sub-" + x.id, x); await refreshReport(x); }
         let mailed = "";
         const email = subs.find((x) => x.email)?.email;
         if (email) {
@@ -78,18 +78,20 @@ export default async (req) => {
         const ps = pstore(); const sub = await ps.get("sub-" + key, { type: "json" });
         if (!sub) { await send(chat, "That submission isn't saved anymore."); return new Response("ok"); }
         const mid = q.message.message_id;
+        if (!(sub.msgs || []).some((m) => m.mid === mid)) sub.msgs = [...(sub.msgs || []), { chat, mid }].slice(-12);
         const show = (extra = "", markup = subKeyboard(sub)) =>
           tg("editMessageText", { chat_id: chat, message_id: mid, text: subText(sub) + extra, parse_mode: "HTML", disable_web_page_preview: true, reply_markup: markup });
         if (action === "tmcx") {   // ask "are you sure?" on the same message
           await tg("editMessageReplyMarkup", { chat_id: chat, message_id: mid, reply_markup: { inline_keyboard: [[{ text: "❌ Yes, cancel it", callback_data: `tmcy:${key}` }, { text: "↩️ No, keep it", callback_data: `tmcn:${key}` }]] } });
           return new Response("ok");
         }
-        if (action === "tmcn") { await show(); return new Response("ok"); }
+        if (action === "tmcn") { await ps.setJSON("sub-" + key, sub); await show(); return new Response("ok"); }
         if (action === "tmed") {   // Edit reopens the report: buttons become active again
           if (["approved", "paid", "cancelled"].includes(sub.status)) { sub.status = "pending"; sub.reopened_at = new Date().toISOString(); }
           await ps.setJSON("sub-" + key, sub);
           await ps.set("tm-edit", key);
           await show("\n\n✏️ <i>Editing… instructions below</i>");
+          await refreshReport(sub, mid);
           await send(chat, `✏️ <b>Editing ${esc(sub.name)}'s report.</b> Send one change per message:\n<b>2 600</b> – line 2 commission $600\n<b>2 tip 150</b> – line 2 tip $150\n<b>2 date 12/12</b> – change line 2 date\n<b>del 2</b> – remove line 2\n<b>add 12/12 Deep Tissue 90 700 100</b> – add a line (date, service, minutes, commission, tip)\n<b>done</b> – finish`);
           return new Response("ok");
         }
@@ -108,6 +110,7 @@ export default async (req) => {
           mailed = ok ? `\n📧 Email sent to ${esc(sub.email)}` : "\n⚠️ Email not sent (try /emailtest)";
         }
         await show(mailed);
+        await refreshReport(sub, mid);
         return new Response("ok");
       }
       if (["pyok", "pyed", "flpaid"].includes(action)) {
@@ -172,7 +175,7 @@ export default async (req) => {
     if (tmEdit && !text.startsWith("/")) {
       const ps = pstore(); const sub = await ps.get("sub-" + tmEdit, { type: "json" });
       if (!sub) { await ps.delete("tm-edit"); return new Response("ok"); }
-      if (/^done$/i.test(text)) { await ps.delete("tm-edit"); await send(chat, subText(sub), { reply_markup: subKeyboard(sub) }); return new Response("ok"); }
+      if (/^done$/i.test(text)) { await ps.delete("tm-edit"); await refreshReport(sub); await postReport(chat, sub); return new Response("ok"); }
       const year = new Date().getFullYear();
       const toDate = (x) => { if (/^\d{4}-\d{2}-\d{2}$/.test(x)) return x; const m = x.match(/^(\d{1,2})[/.-](\d{1,2})$/); return m ? `${year}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : null; };
       let m, ok = true;
@@ -280,7 +283,7 @@ export default async (req) => {
       if (!list.length) { await send(chat, showAll ? "No submissions yet." : "🎉 Nothing pending: every report is paid or cancelled.\nSee all: <b>/payouts all</b>"); return new Response("ok"); }
       const due = list.filter((x) => !["paid", "cancelled"].includes(x.status)).reduce((t, x) => t + x.total, 0);
       await send(chat, `🧾 <b>Therapist reports</b>${showAll ? " (all)" : " (to pay)"}\nStill to pay: <b>${money(due)}</b>`);
-      for (const x of list) await send(chat, `${STATUS[x.status] || x.status} · <b>${esc(x.name)}</b> · ${money(x.total)}\n${x.items.length} service(s)${x.items.length ? `, ${x.items[0].date}${x.items.length > 1 ? " → " + x.items[x.items.length - 1].date : ""}` : ""} · submitted ${x.at.slice(0, 10)}${x.edited ? " · ✏️ edited" : ""}`, { reply_markup: subKeyboard(x) });
+      for (const x of list) await postReport(chat, x, `${STATUS[x.status] || x.status} · <b>${esc(x.name)}</b> · ${money(x.total)}\n${x.items.length} service(s)${x.items.length ? `, ${x.items[0].date}${x.items.length > 1 ? " → " + x.items[x.items.length - 1].date : ""}` : ""} · submitted ${x.at.slice(0, 10)}${x.edited ? " · ✏️ edited" : ""}`);
       return new Response("ok");
     }
     if (text.startsWith("/pins") || text.startsWith("/team")) {

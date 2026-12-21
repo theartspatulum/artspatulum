@@ -3,7 +3,7 @@
 // POST {name, pin, items:[{date, service_id, minutes, tip}]} -> verify PIN, recompute, save,
 //      notify owner in Telegram (Approve / Paid buttons) and by email (Netlify Forms notification).
 import { createHash } from "node:crypto";
-import { send, esc, webhookSecret } from "../lib/telegram.mjs";
+import { send, esc, webhookSecret, tg } from "../lib/telegram.mjs";
 import { getChat } from "../lib/reputation.mjs";
 import { pstore, money } from "../lib/payroll.mjs";
 import nodemailer from "nodemailer";
@@ -30,6 +30,21 @@ export function subKeyboard(sub) {
   return { inline_keyboard: [
     [sub.status === "approved" ? done("☑️ Approved") : b("✅ Approve", "tmok"), b("💸 Mark paid", "tmpd")],
     [b("✏️ Edit", "tmed"), b("❌ Cancel", "tmcx")]] };
+}
+
+
+// Every Telegram message that shows a report is remembered, so all copies update together.
+export async function postReport(chat, sub, text = subText(sub)) {
+  const r = await send(chat, text, { reply_markup: subKeyboard(sub) });
+  const mid = r?.result?.message_id;
+  if (mid) { sub.msgs = [...(sub.msgs || []).filter((m) => m.mid !== mid), { chat: String(chat), mid }].slice(-12); await pstore().setJSON("sub-" + sub.id, sub); }
+  return r;
+}
+export async function refreshReport(sub, skipMid = null) {
+  for (const m of sub.msgs || []) {
+    if (m.mid === skipMid) continue;
+    await tg("editMessageText", { chat_id: m.chat, message_id: m.mid, text: subText(sub), parse_mode: "HTML", disable_web_page_preview: true, reply_markup: subKeyboard(sub) });
+  }
 }
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -143,7 +158,7 @@ export default async (req) => {
 
   const lines = items.map((i, n) => `${n + 1}. ${i.date} · ${i.service} · ${i.minutes} min · ${money(i.commission)}${i.tip ? ` + tip ${money(i.tip)}` : ""}`);
   const owner = await getChat();
-  if (owner) await send(owner, subText(sub), { reply_markup: subKeyboard(sub) });
+  if (owner) await postReport(owner, sub);
   const totals = `\n\nCommissions / Comisiones: ${money(commissions)}\nTips / Propinas: ${money(tips)}\nTotal: ${money(sub.total)}`;
   const ownerMail = process.env.GMAIL_USER;
   const sentOwner = await gmail(ownerMail, `Service log: ${name} · ${money(sub.total)}`, `${name}${other ? " (Other)" : ""}${sub.email ? " <" + sub.email + ">" : ""} submitted:\n\n${lines.join("\n")}${totals}\n\nRef #${id}`);
