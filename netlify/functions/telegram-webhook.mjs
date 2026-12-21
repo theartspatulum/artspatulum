@@ -348,7 +348,7 @@ export default async (req) => {
       const [, who, pin] = text.split(/\s+/);
       const name = TEAM.find((f) => f.toLowerCase() === String(who || "").toLowerCase());
       if (!name || !/^\d{4,6}$/.test(pin || "")) { await send(chat, `Use: <b>/pin Name 4821</b> (4–6 digits)\nNames: ${TEAM.join(", ")}`); return new Response("ok"); }
-      await pstore().set("pin-" + name, pinHash(name, pin));
+      await pstore().set("pin-" + name, pinHash(name, pin)); await pstore().delete("pinfail-" + name);
       await tg("deleteMessage", { chat_id: chat, message_id: update.message.message_id });
       await send(chat, `🔐 PIN saved for <b>${name}</b> (I deleted your message so the PIN isn't left in the chat). Send it to ${name} privately, with the link: theartspatulum.mx/team/`);
       return new Response("ok");
