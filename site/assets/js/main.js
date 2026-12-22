@@ -75,3 +75,25 @@
     }, 100);
   }
 })();
+
+/* Conversion signals for Google Tag Manager (GTM-5LJ8N883): book, WhatsApp and call taps, booking page views */
+(function () {
+  window.dataLayer = window.dataLayer || [];
+  var lang = document.documentElement.lang || 'en';
+  var path = location.pathname;
+  if (/^\/(?:es\/|ru\/)?(?:book|reservar)\/?$/.test(path)) {
+    var svc = new URLSearchParams(location.search).get('service') || '';
+    window.dataLayer.push({ event: 'booking_page_view', service_id: svc, page_language: lang });
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a');
+    if (!a) return;
+    var href = a.getAttribute('href') || '';
+    var ev = null;
+    if (/wa\.me|whatsapp\.com/i.test(href)) ev = 'whatsapp_click';
+    else if (/^tel:/i.test(href)) ev = 'call_click';
+    else if (/\/(book|reservar)\//.test(href) || /simplybook\.me/.test(href)) ev = 'book_click';
+    else if (/google\.[a-z.]+\/maps|maps\.app\.goo\.gl/i.test(href)) ev = 'directions_click';
+    if (ev) window.dataLayer.push({ event: ev, link_url: href, link_text: (a.textContent || '').trim().slice(0, 60), page_path: path, page_language: lang });
+  }, true);
+})();

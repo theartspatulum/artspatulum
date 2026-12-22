@@ -132,6 +132,9 @@ def head(lang, title, desc, path_en, path_es, lds, og_img=None):
     return f"""<!doctype html>
 <html lang="{lang}">
 <head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){{w[l]=w[l]||[];w[l].push({{'gtm.start':new Date().getTime(),event:'gtm.js'}});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);}})(window,document,'script','dataLayer','GTM-5LJ8N883');</script>
+<!-- End Google Tag Manager -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(title)}</title>
@@ -165,6 +168,7 @@ def header(lang, path_other, current="", home=False):
         cur = ' aria-current="page"' if key == current else ""
         return f'<a href="{href}"{cur}>{label}</a>'
     return f"""<body{' class="home"' if home else ''}>
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5LJ8N883" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <a class="skip" href="#main">{t['skip']}</a>
 <header class="site-header">
   <a class="wordmark" href="{u('home', lang)}" aria-label="The Art Spa Tulum — {'home' if lang == 'en' else 'inicio'}">
