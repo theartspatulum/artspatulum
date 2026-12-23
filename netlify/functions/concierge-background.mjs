@@ -8,7 +8,7 @@ import { webhookSecret } from "../lib/telegram.mjs";
 export default async (req) => {
   const data = await req.json().catch(() => ({}));
   if (data.key !== webhookSecret()) return new Response("forbidden", { status: 403 });
-  const owner = await getChat();
+  const owner = await getChat("assistant");
   try {
     let text = data.text;
     if (data.pending) {

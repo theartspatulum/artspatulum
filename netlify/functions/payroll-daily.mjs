@@ -5,7 +5,7 @@ import { send } from "../lib/telegram.mjs";
 import { pstore, computeDay, dayText, dayKeyboard, tulumDate, owed, isRebeca, money, REBECA_WEEKLY_BASE } from "../lib/payroll.mjs";
 
 export default async () => {
-  const chat = await getChat(); if (!chat) return new Response("no chat");
+  const chat = await getChat("payroll"); if (!chat) return new Response("no chat");
   const s = pstore();
   if ((await s.get("paused")) !== "no") return new Response("paused"); // paused until Leon sends /payroll resume
   const hour = Number(new Date().toLocaleString("en-US", { timeZone: "America/Cancun", hour: "numeric", hour12: false }));

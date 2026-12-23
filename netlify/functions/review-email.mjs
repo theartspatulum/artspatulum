@@ -32,7 +32,7 @@ export default async (req) => {
   const subject = data.subject || "";
   if (id && (await s.get("sent-" + id))) { await log(subject, "already sent to Telegram before"); return Response.json({ status: "already handled" }); }
 
-  const chat = await getChat();
+  const chat = await getChat("assistant");
   if (!chat) { await log(subject, "no Telegram chat (send /start to the bot)"); return Response.json({ status: "no chat" }); }
   if (!process.env.ANTHROPIC_API_KEY) { await log(subject, "ANTHROPIC_API_KEY missing"); return Response.json({ status: "no key" }); }
 

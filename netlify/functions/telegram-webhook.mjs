@@ -1,6 +1,6 @@
 // Receives messages and button taps from Telegram.
 import { send, tg, esc, webhookSecret, hasTelegram } from "../lib/telegram.mjs";
-import { store, getChat, fetchPlace, proposeReply, finalCopy, draftReply, keyboard } from "../lib/reputation.mjs";
+import { store, getChat, getChannels, setChannel, GROUP_KINDS, fetchPlace, proposeReply, finalCopy, draftReply, keyboard } from "../lib/reputation.mjs";
 import { resetConversation, cstore } from "../lib/concierge.mjs";
 const cstoreDel = (k) => cstore().delete(k);
 import { reportText, getFixed, setFixed, deleteExpense, updateExpense, savedText, savedKeyboard, categoryKeyboard, CATEGORIES, money as emoney, tulumDate as etoday } from "../lib/expenses.mjs";
@@ -30,6 +30,8 @@ export default async (req) => {
   const update = await req.json().catch(() => ({}));
   const s = store();
   const owner = await getChat();
+  const channels = await getChannels();
+  const allowed = new Set([owner, ...Object.values(channels)].filter(Boolean).map(String));
 
   try {
     // Button taps
@@ -37,7 +39,7 @@ export default async (req) => {
       const q = update.callback_query;
       const chat = String(q.message.chat.id);
       await tg("answerCallbackQuery", { callback_query_id: q.id });
-      if (owner && chat !== String(owner)) return new Response("ok");
+      if (owner && !allowed.has(chat)) return new Response("ok");
       const [action, key] = q.data.split(":");
       if (["exk", "exd", "exc"].includes(action)) {
         const [, month, id, ci] = q.data.split(":");
@@ -174,7 +176,12 @@ export default async (req) => {
     }
 
     const msg = update.message;
-    if (msg && msg.photo && (await s.get("chat")) === String(msg.chat.id)) {
+    // A group that becomes a "supergroup" gets a new id: keep its /setgroup role.
+    if (msg?.migrate_to_chat_id) {
+      for (const k of GROUP_KINDS) if (channels[k] === String(msg.chat.id)) await setChannel(k, String(msg.migrate_to_chat_id));
+      return new Response("ok");
+    }
+    if (msg && msg.photo && allowed.has(String(msg.chat.id))) {
       // A photo = a receipt to record as an expense (caption optional)
       const best = msg.photo[msg.photo.length - 1];
       await send(String(msg.chat.id), "📸 Reading the receipt…");
@@ -183,7 +190,34 @@ export default async (req) => {
     }
     if (!msg || !msg.text) return new Response("ok");
     const chat = String(msg.chat.id);
-    const text = msg.text.trim();
+    const text = msg.text.trim().replace(/^(\/\w+)@\w+/, "$1");   // "/expense@MyBot" in groups -> "/expense"
+    const fromOwner = owner && String(msg.from?.id) === String(owner);
+
+    // ---- Groups: /setgroup payroll | expenses | assistant (typed by Leon inside the group) ----
+    if (text.startsWith("/setgroup") || text.startsWith("/ungroup")) {
+      if (!fromOwner) return new Response("ok");
+      const kind = (text.split(/\s+/)[1] || "").toLowerCase();
+      if (!GROUP_KINDS.includes(kind)) { await send(chat, `Which one? <b>/setgroup payroll</b>, <b>/setgroup expenses</b> or <b>/setgroup assistant</b>`); return new Response("ok"); }
+      if (text.startsWith("/ungroup")) { await setChannel(kind, null); await send(chat, `↩️ ${kind} messages go back to your private chat.`); return new Response("ok"); }
+      if (chat === String(owner)) { await send(chat, "Type this inside the group, not in our private chat."); return new Response("ok"); }
+      await setChannel(kind, chat);
+      const what = { payroll: "therapist service reports, approvals and payments, /unpaid, /payouts, daily payroll", expenses: "expenses and receipts (/expense, photos), expense reports", assistant: "lost-booking alerts, Google review replies, concierge partners and referrals, guest concierge" }[kind];
+      await send(chat, `✅ This group is now <b>Spa ${kind[0].toUpperCase() + kind.slice(1)}</b>.
+I'll post here: ${what}.
+
+Tip: make me an <b>admin</b> of this group so I can read normal messages too (needed for editing reports and typing expenses without a /command).`);
+      return new Response("ok");
+    }
+    if (text.startsWith("/groups")) {
+      if (!fromOwner) return new Response("ok");
+      const lines = GROUP_KINDS.map((k) => `${channels[k] ? "✅" : "▫️"} <b>${k}</b>: ${channels[k] ? "group set" : "private chat (not set)"}`);
+      await send(chat, `👥 <b>Where messages go</b>
+${lines.join("\n")}
+
+Set up: add me to a group, then type <b>/setgroup payroll</b> (or expenses / assistant) in it.
+Undo: <b>/ungroup payroll</b>`);
+      return new Response("ok");
+    }
 
     if (text.startsWith("/start")) {
       if (!owner) {
@@ -196,7 +230,7 @@ export default async (req) => {
       }
       return new Response("ok");
     }
-    if (!owner || chat !== String(owner)) return new Response("ok");
+    if (!owner || !allowed.has(chat)) return new Response("ok");
 
     // ---- Team report editing ----
     const tmEdit = await pstore().get("tm-edit");

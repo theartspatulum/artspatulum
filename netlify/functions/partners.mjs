@@ -42,7 +42,7 @@ async function register(d) {
   const id = Date.now().toString(36);
   Object.assign(p, { id, status: "pending", lang: d.lang === "en" ? "en" : "es", at: new Date().toISOString() });
   await cpstore().setJSON("p-" + id, p);
-  const owner = await getChat();
+  const owner = await getChat("assistant");
   if (owner) await send(owner,
     `🤝 <b>New concierge registration</b>\n\n👤 ${esc(p.name)}${p.company ? `\n🏢 ${esc(p.company)}` : ""}\n📧 ${esc(p.email)}\n📱 ${esc(p.whatsapp)}\n\nApprove to create their code and PIN.`,
     { reply_markup: { inline_keyboard: [[{ text: "✅ Approve", callback_data: `cpok:${id}` }, { text: "❌ Decline", callback_data: `cpno:${id}` }]] } });
@@ -74,7 +74,7 @@ async function refer(d) {
 
   const when = new Date(client.date + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
   const wa = client.whatsapp.replace(/\D/g, "");
-  const owner = await getChat();
+  const owner = await getChat("assistant");
   if (owner) await send(owner,
     `🛎️ <b>New client from a concierge</b>\n\n🤝 ${esc(ref.partnerName)} · <code>${code}</code>\n\n👤 ${esc(client.name)}\n👥 ${client.people} ${client.people === 1 ? "person" : "people"}\n🗓️ ${when} at ${client.time}\n📱 ${esc(client.whatsapp)}${client.email ? `\n📧 ${esc(client.email)}` : ""}\n\nContact the client to confirm the treatment and booking.`,
     { reply_markup: { inline_keyboard: [[{ text: "💬 WhatsApp the client", url: `https://wa.me/${wa}` }]] } });

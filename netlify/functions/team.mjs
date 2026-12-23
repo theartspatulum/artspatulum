@@ -159,7 +159,7 @@ export default async (req) => {
   await ps.setJSON("sub-" + id, sub);
 
   const lines = items.map((i, n) => `${n + 1}. ${i.date} · ${i.service} · ${i.minutes} min · ${money(i.commission)}${i.tip ? ` + tip ${money(i.tip)}` : ""}`);
-  const owner = await getChat();
+  const owner = await getChat("payroll");
   if (owner) await postReport(owner, sub);
   const totals = totalsText(sub);
   const ownerMail = process.env.GMAIL_USER;

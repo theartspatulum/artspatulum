@@ -8,8 +8,23 @@ const MODEL = "claude-sonnet-5-5";
 
 export const store = () => getStore("reputation");
 
-export async function getChat() {
-  return process.env.TELEGRAM_CHAT_ID || (await store().get("chat"));
+// Telegram destinations. Without a kind: Leon's private chat (the owner).
+// With a kind ("payroll" | "expenses" | "assistant"): that group if it was set up with /setgroup, else the owner.
+export const GROUP_KINDS = ["payroll", "expenses", "assistant"];
+export async function getChat(kind) {
+  const owner = process.env.TELEGRAM_CHAT_ID || (await store().get("chat"));
+  if (!kind) return owner;
+  const ch = (await store().get("channels", { type: "json" })) || {};
+  return ch[kind] || owner;
+}
+export async function getChannels() {
+  return (await store().get("channels", { type: "json" })) || {};
+}
+export async function setChannel(kind, chatId) {
+  const ch = await getChannels();
+  if (chatId) ch[kind] = String(chatId); else delete ch[kind];
+  await store().setJSON("channels", ch);
+  return ch;
 }
 
 // ---- Eyes: Google Places API (New) ----
@@ -113,7 +128,7 @@ export async function finalCopy(chat, rec) {
 
 // ---- The check that runs on a schedule ----
 export async function checkForNewReviews() {
-  const chat = await getChat();
+  const chat = await getChat("assistant");
   if (!chat) return "no Telegram chat yet (send /start to the bot)";
   const s = store();
   const seen = (await s.get("seen", { type: "json" })) || null;
