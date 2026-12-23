@@ -15,6 +15,7 @@ async function runExpense(req, payload) {
 }
 import { pstore, computeDay, dayText, dayKeyboard, tulumDate, owed, isRebeca, money, REBECA_WEEKLY_BASE, FREELANCERS } from "../lib/payroll.mjs";
 import { cpstore, newCode, newPin, partnerPinHash, partnerLabel } from "./partners.mjs";
+import { lbstore, handleLost, alertKeyboard, checkLostBookings } from "../lib/lostbookings.mjs";
 import { pinHash, TEAM, gmail, mailCheck, totalsText, subText, subKeyboard, recalc, itemLines, STATUS, postReport, refreshReport } from "./team.mjs";
 
 // Hand work to the background concierge (it may take up to ~30 seconds).
@@ -92,6 +93,12 @@ export default async (req) => {
           (en ? `Hi ${p.name},\n\nWelcome! Your concierge account is approved.\n\nCode: ${code}\nPIN: ${pin}\n\nSend us clients here: https://www.theartspatulum.mx/concierge/\nKeep your PIN private.`
               : `Hola ${p.name},\n\n¡Bienvenido! Tu cuenta de concierge fue aprobada.\n\nCódigo: ${code}\nPIN: ${pin}\n\nEnvíanos clientes aquí: https://www.theartspatulum.mx/concierge/\nNo compartas tu PIN.`) + "\n\nThe Art Spa Tulum");
         await send(chat, `✅ <b>${esc(partnerLabel(p))}</b> approved\n\nCode: <code>${code}</code>\nPIN: <code>${pin}</code>\n\n${ok ? `📧 Code and PIN emailed to ${esc(p.email)}` : `⚠️ Email not sent. Send them the code, PIN and link yourself: theartspatulum.mx/concierge/`}\n📱 ${esc(p.whatsapp)}\n\n<i>The PIN is shown only now. Lost it? /partnerpin ${code}</i>`);
+        return new Response("ok");
+      }
+      if (action === "lbok") {
+        const ls = lbstore(); const c = await ls.get("c-" + key, { type: "json" });
+        if (c) { c.status = "handled"; c.handled_at = new Date().toISOString(); await ls.setJSON("c-" + key, c); }
+        await tg("editMessageReplyMarkup", { chat_id: chat, message_id: q.message.message_id, reply_markup: alertKeyboard(c || { name: "", phone: "" }, key, true) });
         return new Response("ok");
       }
       if (action === "tmx") return new Response("ok");   // already-done button: nothing to do
@@ -258,6 +265,32 @@ export default async (req) => {
       if (!rest) { await send(chat, "Tell me the booking in your own words:\n<b>/book Maria Lopez, maria@gmail.com, +1 305 433 3445, Reset Aroma 60, tomorrow 3pm</b>\nReturning guest? Just the name or WhatsApp number is enough:\n<b>/book +52 984 123 4567, Reset Aroma 60, viernes 11am, con Rebeca</b>\nNew guests need first + last name, email and WhatsApp number with country code. I\'ll check SimplyBook and ask you to confirm before booking."); return new Response("ok"); }
       await send(chat, "🔎 Checking SimplyBook…");
       await runBook(req, { step: "prepare", text: rest, chat });
+      return new Response("ok");
+    }
+    if (text.startsWith("/losttest")) {
+      const r = await handleLost({ name: "Test Client", phone: "+529841007119", email: "", date: "test", time: "now" }, { test: true });
+      await send(chat, `🧪 Test done (${r}). The sample client email went to the spa's own Gmail so you can see how it looks.`);
+      return new Response("ok");
+    }
+    if (text.startsWith("/lostoff") || text.startsWith("/loston")) {
+      const off = text.startsWith("/lostoff");
+      await lbstore().set("off", off ? "1" : "0");
+      await send(chat, off ? "⏸ Lost-booking rescue paused: no client emails, no alerts. Resume: /loston" : "▶️ Lost-booking rescue is on. I check every 2 minutes.");
+      return new Response("ok");
+    }
+    if (text.startsWith("/lost")) {
+      const ls = lbstore();
+      const last = await ls.get("last-run", { type: "json" });
+      const off = (await ls.get("off")) === "1";
+      const { blobs } = await ls.list({ prefix: "c-" }); const all = [];
+      for (const b of blobs) { const x = await ls.get(b.key, { type: "json" }); if (x) all.push(x); }
+      const recent = all.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8).map((x) => `${x.status === "handled" ? "☑️" : "⚠️"} ${esc(x.name)} · ${esc(x.date)} ${esc(x.time)}${x.tries > 1 ? ` · tried ${x.tries}×` : ""}${x.mailed ? " · 📧" : ""}`);
+      await send(chat, `🛟 <b>Lost-booking rescue</b> ${off ? "⏸ paused (/loston)" : "▶️ on"}
+Last check: ${last ? esc(last.at.slice(0, 16).replace("T", " ")) + " UTC · " + esc(last.error || last.note || `${last.new || 0} new`) : "not yet"}
+
+${recent.length ? recent.join("\n") : "No lost bookings caught yet."}
+
+Test: /losttest · Pause: /lostoff`);
       return new Response("ok");
     }
     if (text.startsWith("/emailtest")) {
