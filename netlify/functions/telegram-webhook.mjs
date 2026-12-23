@@ -197,11 +197,11 @@ export default async (req) => {
     if (text.startsWith("/setgroup") || text.startsWith("/ungroup")) {
       if (!fromOwner) return new Response("ok");
       const kind = (text.split(/\s+/)[1] || "").toLowerCase();
-      if (!GROUP_KINDS.includes(kind)) { await send(chat, `Which one? <b>/setgroup payroll</b>, <b>/setgroup expenses</b> or <b>/setgroup assistant</b>`); return new Response("ok"); }
+      if (!GROUP_KINDS.includes(kind)) { await send(chat, `Which one? <b>/setgroup payroll</b>, <b>/setgroup expenses</b>, <b>/setgroup assistant</b> or <b>/setgroup email</b>`); return new Response("ok"); }
       if (text.startsWith("/ungroup")) { await setChannel(kind, null); await send(chat, `↩️ ${kind} messages go back to your private chat.`); return new Response("ok"); }
       if (chat === String(owner)) { await send(chat, "Type this inside the group, not in our private chat."); return new Response("ok"); }
       await setChannel(kind, chat);
-      const what = { payroll: "therapist service reports, approvals and payments, /unpaid, /payouts, daily payroll", expenses: "expenses and receipts (/expense, photos), expense reports", assistant: "lost-booking alerts, Google review replies, concierge partners and referrals, guest concierge" }[kind];
+      const what = { payroll: "therapist service reports, approvals and payments, /unpaid, /payouts, daily payroll", expenses: "expenses and receipts (/expense, photos), expense reports", assistant: "Google review replies, concierge partners and referrals, guest concierge", email: "lost-booking alerts (client didn't pay) and the weekly Google Ads report (Mondays) — ask anytime with /adsreport" }[kind];
       await send(chat, `✅ This group is now <b>Spa ${kind[0].toUpperCase() + kind.slice(1)}</b>.
 I'll post here: ${what}.
 
@@ -214,7 +214,7 @@ Tip: make me an <b>admin</b> of this group so I can read normal messages too (ne
       await send(chat, `👥 <b>Where messages go</b>
 ${lines.join("\n")}
 
-Set up: add me to a group, then type <b>/setgroup payroll</b> (or expenses / assistant) in it.
+Set up: add me to a group, then type <b>/setgroup payroll</b> (or expenses / assistant / email) in it.
 Undo: <b>/ungroup payroll</b>`);
       return new Response("ok");
     }
@@ -299,6 +299,12 @@ Undo: <b>/ungroup payroll</b>`);
       if (!rest) { await send(chat, "Tell me the booking in your own words:\n<b>/book Maria Lopez, maria@gmail.com, +1 305 433 3445, Reset Aroma 60, tomorrow 3pm</b>\nReturning guest? Just the name or WhatsApp number is enough:\n<b>/book +52 984 123 4567, Reset Aroma 60, viernes 11am, con Rebeca</b>\nNew guests need first + last name, email and WhatsApp number with country code. I\'ll check SimplyBook and ask you to confirm before booking."); return new Response("ok"); }
       await send(chat, "🔎 Checking SimplyBook…");
       await runBook(req, { step: "prepare", text: rest, chat });
+      return new Response("ok");
+    }
+    if (text.startsWith("/adsreport")) {
+      const base = process.env.URL || new URL(req.url).origin;
+      await send(chat, "📈 Making the Google Ads report from your Gmail… (about a minute)");
+      await fetch(base + "/.netlify/functions/ads-report-background", { method: "POST", body: JSON.stringify({ key: webhookSecret(), chat }) });
       return new Response("ok");
     }
     if (text.startsWith("/losttest")) {

@@ -115,7 +115,7 @@ export async function handleLost(c, { test = false } = {}) {
     prev.tries = (prev.tries || 1) + 1; await s.setJSON("c-" + key, prev);
     return "duplicate";
   }
-  const chat = await getChat("assistant");
+  const chat = await getChat("email");
   const mailed = test ? await sendClientEmail({ ...c, email: creds().user }) : await sendClientEmail(c);
   if (chat) await send(chat, alertText(c, mailed, test), { reply_markup: alertKeyboard(c, key) });
   if (!test) await s.setJSON("c-" + key, { ...c, at: new Date().toISOString(), tries: 1, mailed, status: "new" });

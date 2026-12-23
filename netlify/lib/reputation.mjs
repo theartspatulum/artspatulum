@@ -9,8 +9,8 @@ const MODEL = "claude-sonnet-5-5";
 export const store = () => getStore("reputation");
 
 // Telegram destinations. Without a kind: Leon's private chat (the owner).
-// With a kind ("payroll" | "expenses" | "assistant"): that group if it was set up with /setgroup, else the owner.
-export const GROUP_KINDS = ["payroll", "expenses", "assistant"];
+// With a kind ("payroll" | "expenses" | "assistant" | "email"): that group if it was set up with /setgroup, else the owner.
+export const GROUP_KINDS = ["payroll", "expenses", "assistant", "email"];
 export async function getChat(kind) {
   const owner = process.env.TELEGRAM_CHAT_ID || (await store().get("chat"));
   if (!kind) return owner;
