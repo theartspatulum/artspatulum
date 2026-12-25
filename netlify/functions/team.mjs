@@ -53,7 +53,7 @@ export const pinHash = (name, pin) => createHash("sha256").update(`${webhookSecr
 
 // Therapists on the page and the services they can log, with commissions.
 // "fl" = freelancers, "rebeca" = Rebeca (salary $2,000 + these commissions). Keys = minutes.
-export const TEAM = ["Azar", "Juanita", "Liliana", "Leidi", "Rebeca", "Rosi"];
+export const TEAM = ["Azar", "Cynthia", "Juanita", "Liliana", "Leidi", "Rebeca", "Rosi"];
 const L3 = (a, b, c) => ({ 60: a, 75: b, 90: c });
 const SERVICES = [
   { id: 1, name: "Relax Massage", name_es: "Masaje Relajante", fl: L3(500, 600, 700), rebeca: L3(200, 250, 300) },
