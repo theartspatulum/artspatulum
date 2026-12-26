@@ -26,7 +26,7 @@ def _min_massage():
 def _price(i, default):
     x = next((s for s in SERVICES if s["id"] == i), None)
     return f"${x['price']:,}" if x else default
-_PV = {"{MINM}": None, "{RESET}": _price(26, "$1,249"), "{COUPLE}": _price(27, "$2,599"), "{SAUNA}": _price(18, "$600"), "{FACIAL}": _price(19, "$1,250")}
+_PV = {"{MINM}": None, "{RESET}": _price(26, "$1,400"), "{COUPLE}": _price(27, "$2,800"), "{SAUNA}": _price(18, "$600"), "{FACIAL}": _price(19, "$1,300")}
 def _fill(t):
     for k, v in _PV.items(): t = t.replace(k, v if v else _min_massage())
     return t
