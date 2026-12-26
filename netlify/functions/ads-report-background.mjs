@@ -15,7 +15,7 @@ Baseline before Dec 23, 2026: 30 days ≈ 631 clicks, MX$8,662, avg CPC ≈ MX$1
 Conversions added Dec 22–23: "WhatsApp Click" and "Book Click" (website), plus "Clicks to call" and "Conversation started". Plan: around Jan 6, 2027, once some WhatsApp/Book conversions appear, switch the campaign goal from phone calls to WhatsApp + Book clicks; later consider Maximize conversions.
 Negative keywords already blocked: cheap, barato, baratos, pas cher, erotic, erotico, eroticos, tantric, tantrico, tantricos, happy ending, a domicilio, in home, nails, pedicure, manicure, wax, yoga, pilates, temazcal, dreams, secrets, catalonia, conrad, hilton, bahia principe, azulik, ana y jose, all inclusive, resort, hotel, day pass, jobs, empleo, trabajo, curso.
 Credits: MX$4,000 (redeemed Dec 23; needs ≥1 website conversion before Jan 21, 2027). MX$7,000 "spend MX$7,000" credit (redeemed Oct 17, deadline Dec 16, was "Processing").
-Prices: massages from MX$1,299; Couples Ritual MX$2,600. About 6 bookings a month cover the ad spend.`;
+Prices (Dec 25, 2026): massages from MX$1,300; Reset Ritual MX$1,400; Couples Ritual MX$2,800. About 6 bookings a month cover the ad spend.`;
 
 async function collectEmails() {
   const user = (process.env.GMAIL_USER || "").trim(), pass = (process.env.GMAIL_APP_PASSWORD || "").replace(/\s+/g, "");
