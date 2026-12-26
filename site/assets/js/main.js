@@ -76,14 +76,18 @@
   }
 })();
 
-/* Conversion signals for Google Tag Manager (GTM-5LJ8N883): book, WhatsApp and call taps, booking page views */
+/* Conversion signals for Google Tag Manager (GTM-5LJ8N883) and the Meta Pixel: book, WhatsApp and call taps, booking page views */
 (function () {
   window.dataLayer = window.dataLayer || [];
   var lang = document.documentElement.lang || 'en';
   var path = location.pathname;
+  // Meta Pixel standard events for the same taps
+  var META = { whatsapp_click: 'Contact', call_click: 'Contact', book_click: 'Lead', booking_page_view: 'InitiateCheckout' };
+  function meta(ev, data) { try { if (window.fbq && META[ev]) window.fbq('track', META[ev], data || {}); } catch (x) {} }
   if (/^\/(?:es\/|ru\/)?(?:book|reservar)\/?$/.test(path)) {
     var svc = new URLSearchParams(location.search).get('service') || '';
     window.dataLayer.push({ event: 'booking_page_view', service_id: svc, page_language: lang });
+    meta('booking_page_view', { content_ids: svc ? [svc] : [], content_type: 'service' });
   }
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a');
@@ -95,5 +99,6 @@
     else if (/\/(book|reservar)\//.test(href) || /simplybook\.me/.test(href)) ev = 'book_click';
     else if (/google\.[a-z.]+\/maps|maps\.app\.goo\.gl/i.test(href)) ev = 'directions_click';
     if (ev) window.dataLayer.push({ event: ev, link_url: href, link_text: (a.textContent || '').trim().slice(0, 60), page_path: path, page_language: lang });
+    if (ev) meta(ev, { content_name: ev === 'call_click' ? 'phone' : ev === 'whatsapp_click' ? 'whatsapp' : 'booking' });
   }, true);
 })();
